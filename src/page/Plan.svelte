@@ -209,7 +209,7 @@
 
 <div class="stage stage-plan">
   <TopBar title="今日搭配" sideHref="/#/day" sideLabel="抽一天"/>
-  <p class="plan-date">{dateLabel} · 自动保存于本机</p>
+  <p class="plan-date">{dateLabel} · 自动保存于本机　<a href="/#/weekly">一周餐单 →</a></p>
 
   <!-- 1. 热量与三大营养素预算进度卡片 -->
   <section class="card budget-card" aria-label="今日热量与营养预算">
