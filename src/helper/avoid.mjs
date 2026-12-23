@@ -14,10 +14,10 @@ export function loadAvoid(storage) { try { return normalizeAvoid(JSON.parse(stor
 export function saveAvoid(storage, value) { try { storage.setItem(AVOID_KEY, JSON.stringify(normalizeAvoid(value))); return true; } catch { return false; } }
 export function filterAvoid(items, avoid) { const excluded = new Set(normalizeAvoid(avoid)); return items.filter(x => !excluded.has(x)); }
 export function mealConflicts(meal, avoid) { const excluded = new Set(normalizeAvoid(avoid)); return (meal?.ingredients || []).filter(x => excluded.has(x)); }
-export function drawError(avoid, includeBreakfast = false) {
+export function drawError(avoid, includeBreakfast = false, period = includeBreakfast ? '一天' : '一餐') {
   const groups = [...(includeBreakfast ? [['早餐', breakfast]] : []), ['肉', meat], ['蔬菜', vegetable], ['主食', carbohydrate], ['水果', fruit]];
   const empty = groups.filter(([, items]) => !filterAvoid(items, avoid).length);
-  return empty.length ? `按当前忌口抽不出${includeBreakfast ? '一天' : '一餐'}：${empty.map(([name, items]) => `${name}类食材已全部忌口（${items.join('、')}）`).join('；')}。请取消部分忌口后重试。` : '';
+  return empty.length ? `按当前忌口抽不出${period}：${empty.map(([name, items]) => `${name}类食材已全部忌口（${items.join('、')}）`).join('；')}。请取消部分忌口后重试。` : '';
 }
 const pick = (items, random) => items[Math.floor(random() * items.length)];
 export function drawMeal(avoid = [], random = Math.random) {
@@ -28,4 +28,10 @@ export function drawDay(avoid = [], random = Math.random) {
   const error = drawError(avoid, true); if (error) return { day: null, error };
   const time = new Date();
   return { day: { time, seed: time.getTime(), breakfast: pick(filterAvoid(breakfast, avoid), random), lunch: drawMeal(avoid, random).meal, dinner: drawMeal(avoid, random).meal }, error: '' };
+}
+
+export function drawWeek(avoid = [], random = Math.random) {
+  const error = drawError(avoid, true, '一周');
+  if (error) return { days: null, error };
+  return { days: Array.from({ length: 7 }, () => drawDay(avoid, random).day), error: '' };
 }

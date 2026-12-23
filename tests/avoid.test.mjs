@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AVOID_KEY, AVOID_GROUPS, loadAvoid, saveAvoid, drawMeal, drawDay, mealConflicts } from '../src/helper/avoid.mjs';
+import { AVOID_KEY, AVOID_GROUPS, loadAvoid, saveAvoid, drawMeal, drawDay, drawWeek, mealConflicts } from '../src/helper/avoid.mjs';
 import { vegetable } from '../src/helper/data.mjs';
 import { createWeekly, generateWeek, replaceMeal, SLOTS } from '../src/helper/weekly.mjs';
 
@@ -46,4 +46,26 @@ test('一周生成和换餐遵守忌口并说明失败原因', () => {
 test('无忌口保持原随机结果', () => {
   const state = createWeekly(); assert.deepEqual(generateWeek(state, seeded()), generateWeek(state, seeded(), []));
   const a = generateWeek(state, seeded()); assert.deepEqual(replaceMeal(a, 0, 'lunch', seeded()), replaceMeal(a, 0, 'lunch', seeded(), []));
+});
+
+test('抽一周遵守忌口，失败时不出签', () => {
+  const avoid = ['虾', '鸡蛋', '玉米', '黄瓜'];
+  const result = drawWeek(avoid, seeded());
+  assert.equal(result.error, '');
+  assert.equal(result.days.length, 7);
+  for (const day of result.days) {
+    assert.ok(!avoid.includes(day.breakfast));
+    for (const meal of [day.lunch, day.dinner]) assert.ok(!Object.values(meal).some(item => avoid.includes(item)));
+  }
+  const failed = drawWeek(vegetable, seeded());
+  assert.equal(failed.days, null);
+  assert.match(failed.error, /抽不出一周.*蔬菜.*黄瓜/);
+  const unrestricted = drawWeek([], seeded());
+  assert.equal(unrestricted.days.length, 7);
+  for (const day of unrestricted.days) {
+    assert.ok(day.breakfast);
+    for (const meal of [day.lunch, day.dinner]) {
+      for (const field of ['cooking', 'meat', 'vegetable', 'carbohydrate', 'fruit']) assert.ok(meal[field]);
+    }
+  }
 });
