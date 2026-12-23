@@ -1,4 +1,5 @@
 <script>
+  import AvoidPicker from "../component/AvoidPicker.svelte";
   import {onMount} from "svelte";
   import TopBar from "../component/TopBar.svelte";
   import {
@@ -552,6 +553,8 @@
     {/each}
   </section>
 
+  <section class="card avoid-card"><h2>忌口</h2><AvoidPicker /></section>
+
   <!-- 4. 底部操作栏 -->
   <div class="plan-footer">
     <button
@@ -592,6 +595,8 @@
 {/if}
 
 <style>
+  .avoid-card { margin-top: 1.1rem; min-width: 0; }
+  .avoid-card h2 { margin: 0; font-size: 1.1rem; }
   .stage-plan {
     --warn: #c2552d;
     --warn-bg: rgba(194, 85, 45, 0.12);
