@@ -1,9 +1,12 @@
 <script>
   import { onMount } from 'svelte';
+  import AvoidPicker from '../component/AvoidPicker.svelte';
+  import { mealConflicts } from '../helper/avoid.mjs';
   import TopBar from '../component/TopBar.svelte';
   import { CALORIE_PRESETS, TARGET_STORAGE_KEY, clampCalorieTarget, computeTotals } from '../helper/planner.mjs';
   import { WEEKLY_KEY, SLOTS, createWeekly, deserializeWeekly, serializeWeekly, generateWeek, replaceMeal, toggleLock, toggleChecked, shoppingList } from '../helper/weekly.mjs';
   let state = createWeekly();
+  let avoid = [];
   let targetInput = '1500';
   let onlyUnbought = false, message = '', copied = false;
   const labels = { breakfast: '早餐', lunch: '午餐', dinner: '晚餐' };
@@ -19,7 +22,7 @@
   });
   function save(next) { state = next; try { localStorage.setItem(WEEKLY_KEY, serializeWeekly(state)); } catch { message = '保存失败，请检查浏览器存储设置。'; } }
   function setTarget(value) { const target = clampCalorieTarget(value); targetInput = String(target); save({ ...state, target }); }
-  function changeMeal(i, slot) { const result = replaceMeal(state, i, slot); message = result.error; if (!result.error) save(result.state); }
+  function changeMeal(i, slot) { const result = replaceMeal(state, i, slot, Math.random, avoid); message = result.error; if (!result.error) save(result.state); }
   function quantity(item) { return `${item.count} 份${item.grams !== null ? ` · 共 ${item.grams}g` : ''}`; }
   async function copyList() {
     const text = categories.map(category => {
@@ -39,13 +42,15 @@
     <h2>搭配设置</h2>
     <div class="setting"><strong>每日热量上限</strong><div class="controls" role="group" aria-label="每日热量上限档位">{#each CALORIE_PRESETS as preset}<button class="chip" class:active={state.target === preset} aria-pressed={state.target === preset} on:click={() => setTarget(preset)}>{preset}</button>{/each}<label class="custom-target">自定义 <input type="number" min="800" max="4000" bind:value={targetInput} aria-label="自定义每日热量上限" /></label><button class="chip" on:click={() => setTarget(targetInput)}>确定</button><span>kcal / 天</span></div></div>
     <div class="setting"><strong>口味偏好</strong><div class="controls" role="group" aria-label="口味偏好">{#each preferences as preference}<button class="chip" class:active={state.preference === preference.value} aria-pressed={state.preference === preference.value} on:click={() => save({ ...state, preference: preference.value })}>{preference.label}</button>{/each}</div><p class="hint">清淡少油：午晚餐只用煮、烤，优先低脂；高蛋白：优先蛋白质热量占比较高的搭配；偏素：午晚餐以鸡蛋代替肉类。锁定餐次保留原样。</p></div>
-    <button class="primary" on:click={() => { message = ''; save(generateWeek(state)); }}>生成一周餐单</button>
+    <div class="setting"><strong>忌口</strong><AvoidPicker bind:avoid /></div>
+    <button class="primary" on:click={() => { message = ''; save(generateWeek(state, Math.random, avoid)); }}>生成一周餐单</button>
   </section>
   {#if message}<p class="notice" role="alert">{message}</p>{/if}
   <section class="overview"><div><span>一周总览</span><strong>{plannedDays} / 7 天已安排</strong></div><div><span>完整天数平均热量</span><strong>{average} <small>kcal / 天</small></strong></div><p>热量与营养素按现有标准份量估算，仅供参考。</p></section>
   <div class="days">
     {#each state.days as day, i}
       <section class="card day"><h2 class="day-date">第 {i + 1} 天</h2>
+        {#each SLOTS as slot}{#if mealConflicts(day.meals[slot], avoid).length}<p class="notice" role="alert">第 {i + 1} 天{labels[slot]}含忌口食材（{mealConflicts(day.meals[slot], avoid).join("、")}）{day.meals[slot].locked ? "，该餐已锁定" : ""}。请重新生成或换一餐。</p>{/if}{/each}
         {#if day.error}<p class="notice" role="alert">{day.error}</p>{/if}
         {#if totals[i].calories > state.target}<p class="notice" role="alert">第 {i + 1} 天当前餐单超过上限，请调整餐次或上限。</p>{/if}
         {#each SLOTS as slot}<div class="meal"><strong class="meal-label">{labels[slot]}</strong><div class="meal-content">{#if day.meals[slot]}<div class="meal-name">{day.meals[slot].name} {#if day.meals[slot].locked}<span class="locked">已锁定</span>{/if}</div><div class="meal-meta"><span>{day.meals[slot].calories} kcal</span><div class="meal-actions"><button class:locked-button={day.meals[slot].locked} aria-pressed={!!day.meals[slot].locked} aria-label={`${labels[slot]}${day.meals[slot].locked ? '，已锁定' : '，未锁定'}`} on:click={() => save(toggleLock(state, i, slot))}>{day.meals[slot].locked ? '解锁' : '锁定'}</button><button disabled={day.meals[slot].locked} on:click={() => changeMeal(i, slot)}>换一餐</button></div></div>{:else}<p class="hint">暂未安排</p>{/if}</div></div>{/each}

@@ -1,6 +1,6 @@
 <script>
   import {onMount} from "svelte";
-  import {Meal} from "../helper/model";
+  import {drawMeal, loadAvoid} from "../helper/avoid.mjs";
   import {branding} from "../branding.mjs";
   import {
     addEntryToPlan,
@@ -13,6 +13,7 @@
   import Sticks from "../component/Sticks.svelte";
   import Slip from "../component/Slip.svelte";
 
+  let error = ""
   let meal = null
   let token = 0
   let addSlot = "lunch"
@@ -28,7 +29,9 @@
   onMount(refreshTodayKcal)
 
   const drawOne = () => {
-    meal = new Meal()
+    const result = drawMeal(loadAvoid(window.localStorage))
+    meal = result.meal
+    error = result.error
     token += 1
     addedHint = ""
   }
@@ -96,6 +99,8 @@
           {/if}
         </div>
       {/key}
+    {:else if error}
+      <p class="quiet" role="alert">{error}</p>
     {:else}
       <p class="quiet">还没抽。抽一天看三餐，在这里抽一餐，或直接进入今日搭配控预算。</p>
     {/if}

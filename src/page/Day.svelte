@@ -1,5 +1,6 @@
 <script>
-  import {OneDay} from "../helper/model";
+  import {onMount} from "svelte";
+  import {drawDay, loadAvoid} from "../helper/avoid.mjs";
   import {
     addEntryToPlan,
     buildDrawnBreakfastFood,
@@ -12,11 +13,13 @@
   import Sticks from "../component/Sticks.svelte";
   import Slip from "../component/Slip.svelte";
 
-  let oneDay = new OneDay()
+  let oneDay = null
+  let error = ""
+  let date = new Date()
   let token = 0
   let savedDay = false
 
-  const dateLabel = () => oneDay.time.toLocaleDateString("zh-CN", {
+  const dateLabel = () => date.toLocaleDateString("zh-CN", {
     year: "numeric",
     month: "long",
     day: "numeric",
@@ -26,12 +29,15 @@
   const mealText = (meal) => `${meal.cooking} · ${meal.meat} / ${meal.vegetable} / ${meal.carbohydrate} / ${meal.fruit}`
 
   const redraw = () => {
-    const time = oneDay.time
-    oneDay = new OneDay()
-    oneDay.time = time
+    const result = drawDay(loadAvoid(window.localStorage))
+    oneDay = result.day
+    error = result.error
+    if (oneDay) oneDay.time = date
     token += 1
     savedDay = false
   }
+
+  onMount(redraw)
 
   const addWholeDayToPlan = () => {
     if (typeof window === "undefined") return
@@ -47,6 +53,8 @@
 
 <div class="stage">
   <TopBar title={dateLabel()} sideHref="/#/week" sideLabel="抽一周"/>
+  {#if error}<p class="quiet" role="alert">{error}</p>{/if}
+  {#if oneDay}
   {#key token}
     <div class="ritual">
       <Sticks/>
@@ -57,11 +65,12 @@
       </div>
     </div>
   {/key}
+  {/if}
   <div class="again day-actions">
     <button class="btn btn-text" type="button" on:click={redraw}>再抽一次</button>
-    <button class="btn day-plan-btn" type="button" on:click={addWholeDayToPlan}>
+    {#if oneDay}<button class="btn day-plan-btn" type="button" on:click={addWholeDayToPlan}>
       {savedDay ? "✓ 已加入今日搭配" : "＋ 整天加入今日搭配"}
-    </button>
+    </button>{/if}
   </div>
   {#if savedDay}
     <p class="day-feedback">
