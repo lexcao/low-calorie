@@ -1,0 +1,10 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { calculateTargets, syncTargets } from '../src/helper/targets.mjs';
+import { loadPlanFromStorage, getMacroTargets, TARGET_STORAGE_KEY } from '../src/helper/planner.mjs';
+import { deserializeWeekly, WEEKLY_KEY } from '../src/helper/weekly.mjs';
+const storage = () => { const m = new Map(); return {getItem:k => m.get(k) ?? null,setItem:(k,v) => m.set(k,String(v))}; };
+const profile = { height: 170, weight: 70, age: 30, sex:'male', activity:'moderate', speed:'standard' };
+test('计算男女基础代谢、总消耗及各速度', () => { const r = calculateTargets(profile); assert.equal(r.bmr, 1617.5); assert.equal(r.tdee, 2507.125); assert.equal(r.target, 1957); assert.equal(calculateTargets({...profile,sex:'female'}).bmr,1451.5); assert.equal(calculateTargets({...profile,speed:'gentle'}).target,2232); assert.equal(calculateTargets({...profile,speed:'fast'}).target,1682); });
+test('非法输入与预算下限提示', () => { const r = calculateTargets({...profile,height:''}); assert.equal(r.ok,false); assert.ok(r.errors.height); assert.ok(!JSON.stringify(r).includes('NaN')); const low = calculateTargets({height:50,weight:20,age:100,sex:'female',activity:'sedentary',speed:'fast'}); assert.equal(low.clamped,800); assert.ok(low.warnings.length); });
+test('同步需确认并持久化两个预算及营养素', () => { const s=storage(); const first=syncTargets(s,1680,false,'2026-01-01'); assert.equal(first.needsConfirm,true); const done=syncTargets(s,1680,true,'2026-01-01'); assert.equal(done.ok,true); assert.equal(loadPlanFromStorage(s,'2026-01-01').calorieTarget,1680); assert.equal(s.getItem(TARGET_STORAGE_KEY),'1680'); assert.equal(deserializeWeekly(s.getItem(WEEKLY_KEY)).target,1680); assert.deepEqual(done.macros,getMacroTargets(1680)); });

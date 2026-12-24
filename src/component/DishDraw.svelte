@@ -1,0 +1,10 @@
+<script>
+  import { drawDish, loadDishes, dishConflicts } from '../helper/dishes.mjs';
+  import { loadAvoid } from '../helper/avoid.mjs';
+  import { MEAL_SLOTS, addEntryToPlan, loadPlanFromStorage, savePlanToStorage } from '../helper/planner.mjs';
+  let dish = null, error = '', slot = 'lunch', message = '';
+  function draw() { const result = drawDish(loadDishes(localStorage), loadAvoid(localStorage)); dish = result.dish; error = result.error; message = ''; }
+  function add() { if (!dish || dishConflicts(dish, loadAvoid(localStorage)).length) { error = '这道菜含当前忌口，请重新抽取。'; return; } message = savePlanToStorage(localStorage, addEntryToPlan(loadPlanFromStorage(localStorage), dish, slot)) ? '已加入今日搭配。' : '保存失败，请检查浏览器存储设置。'; }
+</script>
+<section class="dish-draw"><h2>我的菜品库</h2><p class="hint">从收藏的菜中抽一道，也可以加入今日搭配。</p><button class="draw-button" on:click={draw}>从我的菜品库抽一道</button><div aria-live="polite">{#if error}<p class="error" role="alert">{error} <a href="/#/library">我的菜品库</a></p>{/if}{#if dish}<p><strong>{dish.name}</strong> · {dish.calories} kcal<br/>蛋白 {dish.protein}g · 碳水 {dish.carbs}g · 脂肪 {dish.fat}g<br/>主要食材：{dish.ingredients.join('、') || '未填写'}</p><label>餐次 <select bind:value={slot}>{#each MEAL_SLOTS as s}<option value={s.id}>{s.label}</option>{/each}</select></label> <button on:click={add}>加入今日搭配</button><p>{message}</p>{/if}</div></section>
+<style>.dish-draw{margin:1.3rem auto;padding:1rem;max-width:35rem;border:1px solid var(--line);border-radius:1rem;background:var(--slip);overflow-wrap:anywhere}button,select{font:inherit;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:.45rem .8rem;cursor:pointer}p{line-height:1.6}a{color:var(--green-ink)}.dish-draw{--warn:#c2552d;text-align:left}@media(prefers-color-scheme:dark){.dish-draw{--warn:#e88460}}h2{font-size:1.1rem;margin:0}.hint{color:var(--ink-soft);font-size:.85rem}.error{color:var(--warn)}.draw-button{background:var(--ink);border-color:var(--ink);color:var(--paper);font-weight:700}</style>

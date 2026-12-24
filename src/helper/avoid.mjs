@@ -13,7 +13,7 @@ export function normalizeAvoid(value) { return Array.isArray(value) ? [...new Se
 export function loadAvoid(storage) { try { return normalizeAvoid(JSON.parse(storage.getItem(AVOID_KEY))); } catch { return []; } }
 export function saveAvoid(storage, value) { try { storage.setItem(AVOID_KEY, JSON.stringify(normalizeAvoid(value))); return true; } catch { return false; } }
 export function filterAvoid(items, avoid) { const excluded = new Set(normalizeAvoid(avoid)); return items.filter(x => !excluded.has(x)); }
-export function mealConflicts(meal, avoid) { const excluded = new Set(normalizeAvoid(avoid)); return (meal?.ingredients || []).filter(x => excluded.has(x)); }
+export function mealConflicts(meal, avoid) { return normalizeAvoid(avoid).filter(x => (meal?.ingredients || []).some(i => meal?.source === 'dish' ? i.includes(x) : i === x)); }
 export function drawError(avoid, includeBreakfast = false, period = includeBreakfast ? '一天' : '一餐') {
   const groups = [...(includeBreakfast ? [['早餐', breakfast]] : []), ['肉', meat], ['蔬菜', vegetable], ['主食', carbohydrate], ['水果', fruit]];
   const empty = groups.filter(([, items]) => !filterAvoid(items, avoid).length);

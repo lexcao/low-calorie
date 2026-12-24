@@ -15,7 +15,7 @@
   }
 </script>
 <div class="avoid-picker">
-  <p class="hint">抽一餐、抽一天、抽一周和一周餐单会避开这些食材。</p>
+  <p class="hint">抽一餐、抽一天、抽一周和一周餐单会避开这些食材。自定义菜品库中含这些食材的菜也不会被加入或抽中。</p>
   {#each AVOID_GROUPS as group}
     <fieldset><legend>{group.label}</legend><div class="choices">{#each group.items as name}<label><input type="checkbox" checked={avoid.includes(name)} aria-label={`忌口${name}`} on:change={() => toggle(name)} /> {name}</label>{/each}</div></fieldset>
   {/each}

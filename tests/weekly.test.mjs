@@ -57,3 +57,27 @@ test('无法选出餐次时返回提示而不抛异常', () => {
   assert.match(result.days[0].error, /没有符合偏好和剩余热量的餐次/);
   assert.deepEqual(result.days[0].meals, {});
 });
+
+test('锁定的自定义菜快照在重新生成和存储往返后保留，解锁后可换成系统餐次', () => {
+  const state = createWeekly(2000);
+  const dish = { id: 'dish-snapshot', name: '收藏菜', category: '家常菜', calories: 300, protein: 20, carbs: 30, fat: 10, ingredients: ['黄瓜', '香草'], source: 'dish', portion: '1份', locked: true };
+  state.days[0].meals.lunch = dish;
+  const generated = generateWeek(state, random);
+  assert.deepEqual(generated.days[0].meals.lunch, dish);
+  const restored = deserializeWeekly(serializeWeekly(generated));
+  assert.equal(restored.days[0].meals.lunch.name, '收藏菜');
+  assert.equal(restored.days[0].meals.lunch.calories, 300);
+  const replaced = replaceMeal(toggleLock(restored, 0, 'lunch'), 0, 'lunch', random);
+  assert.equal(replaced.error, '');
+  assert.notEqual(replaced.state.days[0].meals.lunch.source, 'dish');
+});
+
+test('未知系统食材仍归调味，自定义菜的未知食材归其它', () => {
+  const state = createWeekly();
+  state.days[0].meals.breakfast = { ingredients: ['系统未知食材'] };
+  state.days[0].meals.lunch = { source: 'dish', ingredients: ['自定义未知食材', '黄瓜'] };
+  const list = shoppingList(state);
+  assert.equal(list.find(x => x.name === '系统未知食材').category, '调味');
+  assert.equal(list.find(x => x.name === '自定义未知食材').category, '其它');
+  assert.equal(list.find(x => x.name === '黄瓜').category, '蔬菜');
+});

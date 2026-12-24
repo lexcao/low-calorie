@@ -1,3 +1,4 @@
+import { validateDish } from './dishes.mjs';
 import { normalizeAvoid, mealConflicts } from './avoid.mjs';
 import { breakfast, carbohydrate, cooking, fruit, meat, vegetable } from './data.mjs';
 import { FOOD_LIBRARY, buildDrawnMealFood, clampCalorieTarget, computeTotals } from './planner.mjs';
@@ -105,7 +106,7 @@ export function shoppingList(state) {
   for (const day of state.days) for (const slot of SLOTS) {
     const meal = day.meals[slot]; if (!meal) continue;
     for (const name of meal.ingredients) {
-      const category = name === '鸡蛋' || meat.includes(name) ? '肉蛋' : vegetable.includes(name) ? '蔬菜' : fruit.includes(name) ? '水果' : carbohydrate.includes(name) || breakfast.includes(name) ? '主食' : '调味';
+      const category = name === '鸡蛋' || meat.includes(name) ? '肉蛋' : vegetable.includes(name) ? '蔬菜' : fruit.includes(name) ? '水果' : carbohydrate.includes(name) || breakfast.includes(name) ? '主食' : meal.source === 'dish' ? '其它' : '调味';
       add(name, category, ingredients[name]?.portion || '1份');
     }
     if (oilGrams[meal.cooking]) add('烹饪油', '调味', `${oilGrams[meal.cooking]}g`);
@@ -130,8 +131,8 @@ export function deserializeWeekly(raw, fallback = 1500) {
       for (const slot of SLOTS) {
         const saved = day.meals[slot]; if (!saved) continue;
         const original = (slot === 'breakfast' ? breakfastCandidates : mealCandidates).find(m => m.id === saved.id);
-        if (!original) throw Error();
-        meals[slot] = { ...original, locked: saved.locked === true };
+        if (!original && saved.source === 'dish') { const result = validateDish(saved); if (!result.ok || typeof saved.id !== 'string' || !saved.id) throw Error(); meals[slot] = { ...result.item, locked: saved.locked === true }; }
+        else { if (!original) throw Error(); meals[slot] = { ...original, locked: saved.locked === true }; }
       }
       return { meals, error: typeof day.error === 'string' ? day.error.slice(0, 200) : '' };
     });
