@@ -1,4 +1,7 @@
 <script>
+  import { loadSyncedTarget } from "../helper/targets.mjs";
+  import { loadDishes, dishConflicts, drawDish, availableDishes } from "../helper/dishes.mjs";
+  import { loadAvoid } from "../helper/avoid.mjs";
   import AvoidPicker from "../component/AvoidPicker.svelte";
   import {onMount} from "svelte";
   import TopBar from "../component/TopBar.svelte";
@@ -31,6 +34,7 @@
     weekday: "long",
   });
 
+  let dishes = [], avoid = [], synced = null;
   let plan = createEmptyPlan(dateKey);
   let hydrated = false;
 
@@ -59,6 +63,8 @@
   let copiedTimer = null;
 
   onMount(() => {
+    synced = loadSyncedTarget(window.localStorage);
+    dishes = loadDishes(window.localStorage); avoid = loadAvoid(window.localStorage);
     plan = loadPlanFromStorage(window.localStorage, dateKey);
     customTargetInput = String(plan.calorieTarget);
     hydrated = true;
@@ -101,6 +107,7 @@
   }
 
   function handleQuickAdd(food) {
+    if (food.source === "dish" && dishConflicts(food, avoid).length) return;
     persist(addEntryToPlan(plan, food, activeSlot));
     justAddedId = food.id;
     if (justAddedTimer) clearTimeout(justAddedTimer);
@@ -190,12 +197,12 @@
 
   $: budget = computeBudgetStatus(plan.entries, plan.calorieTarget);
   $: activeSlotLabel = (MEAL_SLOTS.find((s) => s.id === activeSlot) || MEAL_SLOTS[0]).label;
-  $: filteredFoods = FOOD_LIBRARY.filter((item) => {
+  $: filteredFoods = (activeCategory === "mine" ? dishes : FOOD_LIBRARY).filter((item) => {
     const q = searchQuery.trim().toLowerCase();
     if (q) {
       return item.name.toLowerCase().includes(q) || item.portion.toLowerCase().includes(q);
     }
-    return item.category === activeCategory;
+    return activeCategory === "mine" || item.category === activeCategory;
   });
   $: slotGroups = MEAL_SLOTS.map((slot) => {
     const items = plan.entries.filter((e) => e.slot === slot.id);
@@ -332,6 +339,7 @@
         />
         <span class="target-unit">kcal</span>
       </form>
+      <p class="target-source">{#if synced !== null && plan.calorieTarget === synced}预算来自热量目标计算器 · {/if}<a href="/#/targets">热量目标计算器 →</a></p>
     </div>
   </section>
 
@@ -428,7 +436,7 @@
 
     <div class="filter-bar">
       <div class="cat-tabs" role="tablist" aria-label="食物分类">
-        {#each FOOD_CATEGORIES as cat}
+        {#each [...FOOD_CATEGORIES, { id: "mine", label: "我的菜品库" }] as cat}
           <button
             type="button"
             role="tab"
@@ -453,15 +461,16 @@
 
     <p class="picker-hint">点右侧「＋」一键加入<strong>{activeSlotLabel}</strong>（热量按常见份量估算）</p>
 
-    {#if filteredFoods.length === 0}
+    {#if activeCategory === "mine" && !availableDishes(dishes, avoid).length}<p>{drawDish(dishes, avoid).error} <a href="/#/library">我的菜品库</a></p>{/if}
+        {#if filteredFoods.length === 0 && !(activeCategory === "mine" && !dishes.length)}
       <p class="empty-search">没找到「{searchQuery}」，可以点右上角「＋ 自定义食物」直接记一笔。</p>
-    {:else}
+    {:else if filteredFoods.length > 0}
       <div class="food-grid">
         {#each filteredFoods as food (food.id)}
           <div class="food-item">
             <div class="food-info">
               <div class="food-title">
-                <span class="food-name">{food.name}</span>
+                <span class="food-name">{food.name}</span>{#if food.source === "dish" && dishConflicts(food, avoid).length}<span>含忌口：{dishConflicts(food, avoid).join("、")}</span>{/if}
                 <span class="food-portion">{food.portion}</span>
               </div>
               <div class="food-macros nums">
@@ -473,6 +482,7 @@
               type="button"
               class="add-btn"
               class:added={justAddedId === food.id}
+              disabled={food.source === "dish" && dishConflicts(food, avoid).length > 0}
               aria-label={`将${food.name}加入${activeSlotLabel}`}
               on:click={() => handleQuickAdd(food)}
             >
@@ -553,7 +563,7 @@
     {/each}
   </section>
 
-  <section class="card avoid-card"><h2>忌口</h2><AvoidPicker /></section>
+  <section class="card avoid-card"><h2>忌口</h2><AvoidPicker bind:avoid /></section>
 
   <!-- 4. 底部操作栏 -->
   <div class="plan-footer">
@@ -803,6 +813,14 @@
     margin-top: 1.1rem;
     padding-top: 0.95rem;
     border-top: 1px solid var(--line);
+  }
+
+  .target-source {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--ink-soft);
+    font-size: 0.82rem;
+    line-height: 1.5;
   }
 
   .target-label {

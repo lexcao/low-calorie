@@ -1,4 +1,5 @@
 <script>
+  import DishDraw from "../component/DishDraw.svelte";
   import {onMount} from "svelte";
   import {drawDay, loadAvoid} from "../helper/avoid.mjs";
   import {
@@ -77,6 +78,7 @@
       已写入今日三餐清单 · <a href="/#/plan">前往查看热量与营养预算 →</a>
     </p>
   {/if}
+  <DishDraw />
 </div>
 
 <style>

@@ -1,4 +1,5 @@
 <script>
+  import DishDraw from "../component/DishDraw.svelte";
   import TopBar from "../component/TopBar.svelte";
   import Sticks from "../component/Sticks.svelte";
   import Slip from "../component/Slip.svelte";
@@ -66,4 +67,5 @@
   <div class="again">
     <button class="btn btn-text" type="button" on:click={redraw}>再抽一次</button>
   </div>
+  <DishDraw />
 </div>

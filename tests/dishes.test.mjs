@@ -1,0 +1,9 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { upsertDish, deleteDish, loadDishes, saveDishes, dishConflicts, drawDish, dishAsMeal } from '../src/helper/dishes.mjs';
+import { createWeekly, serializeWeekly, deserializeWeekly, shoppingList } from '../src/helper/weekly.mjs';
+const storage = () => { const m=new Map(); return {getItem:k => m.get(k) ?? null,setItem:(k,v) => m.set(k,String(v))}; };
+const input = {name:'虾仁饭',category:'家常菜',calories:300,protein:20,carbs:30,fat:5,ingredients:['虾仁','鸡蛋']};
+test('新增编辑删除、校验及存储容错', () => { const s=storage(), a=upsertDish([],input); assert.ok(a.ok); assert.ok(saveDishes(s,a.dishes)); assert.equal(loadDishes(s)[0].name,input.name); const b=upsertDish(a.dishes,{...a.item,name:'新菜'}); assert.equal(b.dishes[0].name,'新菜'); assert.equal(deleteDish(b.dishes,a.item.id).length,0); assert.equal(upsertDish([],{...input,name:''}).ok,false); assert.equal(upsertDish([],{...input,calories:-1}).ok,false); s.setItem('sancan_dish_library_v1','{'); assert.deepEqual(loadDishes(s),[]); });
+test('忌口匹配、过滤抽取及全部命中原因', () => { const a=upsertDish([],input).item, b=upsertDish([],{...input,name:'素菜',ingredients:['黄瓜']}).item; assert.deepEqual(dishConflicts(a,['虾','鸡蛋']),['虾','鸡蛋']); assert.equal(drawDish([a,b],['虾'],()=>0).dish.name,'素菜'); assert.match(drawDish([a],['虾']).error,/都含当前忌口/); });
+test('自定义餐次与旧存档均能恢复', () => { const d=upsertDish([],input).item, state=createWeekly(); state.days[0].meals.lunch={...dishAsMeal(d),locked:true}; const restored=deserializeWeekly(serializeWeekly(state)); assert.equal(restored.days[0].meals.lunch.name,input.name); assert.equal(restored.days[0].meals.lunch.locked,true); assert.ok(shoppingList(restored).some(x=>x.name==='虾仁')); assert.equal(deserializeWeekly(serializeWeekly(createWeekly(1800))).target,1800); });

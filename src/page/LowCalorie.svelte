@@ -1,4 +1,5 @@
 <script>
+  import DishDraw from "../component/DishDraw.svelte";
   import {onMount} from "svelte";
   import {drawMeal, loadAvoid} from "../helper/avoid.mjs";
   import {branding} from "../branding.mjs";
@@ -51,6 +52,7 @@
 <div class="stage">
   <p class="tagline">{branding.tagline}</p>
   <div class="actions">
+    <a class="btn" href="/#/targets">热量目标</a>
     <a class="btn btn-ink" href="/#/day">抽一天</a>
     <a class="btn" href="/#/week">抽一周</a>
     <a class="btn btn-plan" href="/#/plan">
@@ -105,6 +107,7 @@
       <p class="quiet">还没抽。抽一天看三餐，在这里抽一餐，或直接进入今日搭配控预算。</p>
     {/if}
   </div>
+  <DishDraw />
 </div>
 
 <style>
