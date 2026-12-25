@@ -14,13 +14,63 @@
     error = saveAvoid(localStorage, avoid) ? '' : '忌口保存失败，请检查浏览器存储设置。';
   }
 </script>
+
 <div class="avoid-picker">
-  <p class="hint">抽一餐、抽一天、抽一周和一周餐单会避开这些食材。自定义菜品库中含这些食材的菜也不会被加入或抽中。</p>
-  {#each AVOID_GROUPS as group}
-    <fieldset><legend>{group.label}</legend><div class="choices">{#each group.items as name}<label><input type="checkbox" checked={avoid.includes(name)} aria-label={`忌口${name}`} on:change={() => toggle(name)} /> {name}</label>{/each}</div></fieldset>
-  {/each}
-  {#if error}<p class="error" role="alert">{error}</p>{/if}
+  <p class="avoid-hint">抽签、一周餐单与菜品库会自动避开已选食材。</p>
+  <div class="avoid-groups">
+    {#each AVOID_GROUPS as group}
+      <fieldset>
+        <legend>{group.label}</legend>
+        <div class="choices">
+          {#each group.items as name}
+            <label class="choice-chip" class:is-checked={avoid.includes(name)}>
+              <input
+                type="checkbox"
+                checked={avoid.includes(name)}
+                aria-label={`忌口${name}`}
+                on:change={() => toggle(name)}
+              />
+              <span>{name}</span>
+            </label>
+          {/each}
+        </div>
+      </fieldset>
+    {/each}
+  </div>
+  {#if error}<p class="avoid-err" role="alert">{error}</p>{/if}
 </div>
+
 <style>
-  .avoid-picker{min-width:0}.hint{color:var(--ink-soft);font-size:.82rem;line-height:1.6;margin:.4rem 0}fieldset{border:0;padding:0;margin:.7rem 0;min-width:0}legend{font-size:.8rem;font-weight:700;color:var(--ink-soft);margin-bottom:.3rem}.choices{display:flex;flex-wrap:wrap;gap:.35rem .8rem}label{font-size:.84rem;display:inline-flex;align-items:center;gap:.2rem}input{accent-color:var(--green)}.error{color:var(--warn);font-size:.8rem;overflow-wrap:anywhere}
+  .avoid-picker { min-width: 0; }
+  .avoid-hint { color: var(--ink-soft); font-size: 0.84rem; margin: 0 0 0.75rem; }
+  .avoid-groups { display: flex; flex-direction: column; gap: 0.65rem; }
+  fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+  legend { font-size: 0.78rem; font-weight: 700; color: var(--ink-muted); margin-bottom: 0.35rem; }
+  .choices { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+  .choice-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.25rem 0.55rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--paper);
+    font-size: 0.82rem;
+    color: var(--ink-soft);
+    cursor: pointer;
+    user-select: none;
+    transition: border-color 0.14s var(--ease), background-color 0.14s var(--ease), color 0.14s var(--ease);
+  }
+  .choice-chip:hover { border-color: var(--ink); color: var(--ink); }
+  .choice-chip.is-checked {
+    border-color: var(--stamp);
+    background: var(--stamp-tint);
+    color: var(--stamp);
+    font-weight: 700;
+  }
+  .choice-chip input {
+    margin: 0;
+    accent-color: var(--stamp);
+  }
+  .avoid-err { color: var(--stamp); font-size: 0.82rem; margin: 0.5rem 0 0; overflow-wrap: anywhere; }
 </style>
