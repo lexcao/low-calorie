@@ -6,6 +6,7 @@ import Weekly from '../page/Weekly.svelte'
 
 import Targets from '../page/Targets.svelte'
 import Library from '../page/Library.svelte'
+import Log from '../page/Log.svelte'
 
 const routes = {
   '/': LowCalorie,
@@ -14,6 +15,7 @@ const routes = {
   '/plan': Plan,
   '/targets': Targets,
   '/library': Library,
+  '/log': Log,
   '/weekly': Weekly
 }
 

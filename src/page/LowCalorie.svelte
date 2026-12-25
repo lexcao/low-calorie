@@ -53,6 +53,7 @@
   <p class="tagline">{branding.tagline}</p>
   <div class="actions">
     <a class="btn" href="/#/targets">热量目标</a>
+    <a class="btn" href="/#/log">饮食打卡</a>
     <a class="btn btn-ink" href="/#/day">抽一天</a>
     <a class="btn" href="/#/week">抽一周</a>
     <a class="btn btn-plan" href="/#/plan">
