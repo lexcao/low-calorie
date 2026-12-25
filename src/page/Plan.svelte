@@ -225,10 +225,6 @@
       <h2 class="page-title">今日搭配与热量预算</h2>
       <p class="page-sub">{dateLabel} · 自动保存于本机</p>
     </div>
-    <div class="head-links">
-      <a class="btn btn-accent btn-sm" href="/#/log">去饮食打卡 →</a>
-      <a class="btn btn-ghost btn-sm" href="/#/weekly">一周餐单</a>
-    </div>
   </div>
 
   <!-- Top Full-Width Budget Ledger -->
@@ -330,7 +326,7 @@
       </form>
       <span class="target-source">
         {#if synced !== null && plan.calorieTarget === synced}已同步计算器 · {/if}
-        <a href="/#/targets">热量目标计算器 →</a>
+        <a href="/#/targets">热量目标计算器</a>
       </span>
     </div>
   </section>
@@ -536,7 +532,7 @@
       <section class="panel panel-tight avoid-panel">
         <button type="button" class="avoid-toggle" on:click={() => showAvoid = !showAvoid} aria-expanded={showAvoid}>
           <span><strong>忌口设置</strong>{avoid.length ? `（已避开 ${avoid.length} 项）` : '（未设置）'}</span>
-          <span>{showAvoid ? '收起 ▲' : '展开 ▼'}</span>
+          <span>{showAvoid ? '收起' : '展开'}</span>
         </button>
         {#if showAvoid}
           <div class="avoid-inner">

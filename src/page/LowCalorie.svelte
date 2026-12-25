@@ -14,7 +14,6 @@
   } from "../helper/planner.mjs";
   import { loadLog, dayEntries, summarizeEntries } from "../helper/log.mjs";
   import Sticks from "../component/Sticks.svelte";
-  import Slip from "../component/Slip.svelte";
 
   let error = "";
   let meal = null;
@@ -59,265 +58,260 @@
   };
 </script>
 
-<div class="workbench">
+<div class="workbench home">
   <TopBar />
 
-  <div class="home-grid">
-    <section class="panel home-draw" aria-label="餐签抽取">
-      <div class="hero-copy">
-        <h2 class="hero-title">{branding.tagline}</h2>
-        <p class="hero-desc">从固定低卡食材清单里抽出一餐、一天或一周，也可以直接按热量预算搭配与打卡。</p>
-      </div>
+  <section class="home-draw" aria-label="餐签抽取">
+    <h2 class="hero-title">{branding.tagline}</h2>
 
-      <div class="draw-bar">
-        <button class="btn btn-ink" type="button" on:click={drawOne}>
-          {meal ? "再抽一餐" : "抽一餐"}
-        </button>
-        <a class="btn" href="/#/day">抽一天</a>
-        <a class="btn" href="/#/week">抽一周</a>
-      </div>
-
-      <div class="draw-stage" aria-live="polite">
-        {#if meal}
-          {#key token}
-            <div class="ritual">
-              <Sticks />
-              <div class="slips">
-                <Slip i={0} lines={[{ label: meal.cooking, text: `${meal.meat} / ${meal.vegetable} / ${meal.carbohydrate} / ${meal.fruit}` }]} />
+    <div class="draw-stage" aria-live="polite">
+      {#if meal}
+        {#key token}
+          <div class="ritual drawn">
+            <Sticks />
+            <dl class="drawn-slip">
+              <div class="drawn-row">
+                <dt>做法</dt>
+                <dd>{meal.cooking}</dd>
               </div>
-              <div class="draw-bridge">
-                <div class="seg-tabs" role="group" aria-label="选择加入餐次">
-                  <button
-                    type="button"
-                    class="seg-tab"
-                    class:is-active={addSlot === "lunch"}
-                    on:click={() => { addSlot = "lunch"; addedHint = ""; }}
-                  >午餐</button>
-                  <button
-                    type="button"
-                    class="seg-tab"
-                    class:is-active={addSlot === "dinner"}
-                    on:click={() => { addSlot = "dinner"; addedHint = ""; }}
-                  >晚餐</button>
-                </div>
-                <button type="button" class="btn btn-accent btn-sm" on:click={addDrawnToToday}>
-                  ＋ 加入今日搭配
-                </button>
+              <div class="drawn-row drawn-main">
+                <dt>食材</dt>
+                <dd>{meal.meat}<span class="sep">、</span>{meal.vegetable}<span class="sep">、</span>{meal.carbohydrate}<span class="sep">、</span>{meal.fruit}</dd>
               </div>
-              {#if addedHint}
-                <p class="bridge-feedback">
-                  {addedHint} · <a href="/#/plan">查看今日预算 →</a>
-                </p>
-              {/if}
+            </dl>
+            <div class="draw-bridge">
+              <span class="bridge-label">加入</span>
+              <div class="text-choice" role="group" aria-label="选择加入餐次">
+                <button type="button" class="text-opt" class:is-active={addSlot === "lunch"} aria-pressed={addSlot === "lunch"} on:click={() => { addSlot = "lunch"; addedHint = ""; }}>午餐</button>
+                <button type="button" class="text-opt" class:is-active={addSlot === "dinner"} aria-pressed={addSlot === "dinner"} on:click={() => { addSlot = "dinner"; addedHint = ""; }}>晚餐</button>
+              </div>
+              <button type="button" class="link-btn" on:click={addDrawnToToday}>加入今日搭配</button>
             </div>
-          {/key}
-        {:else if error}
-          <p class="banner banner-warn" role="alert">{error}</p>
-        {:else}
-          <div class="empty-ticket">
-            <div class="empty-ticket-row">
-              <span class="slip-label">做法</span>
-              <span class="empty-val">煮 · 煎 · 炒 · 烤</span>
-            </div>
-            <div class="empty-ticket-row">
-              <span class="slip-label">组成</span>
-              <span class="empty-val">肉蛋 / 蔬菜 / 主食 / 水果各一项</span>
-            </div>
-            <p class="empty-note">点击上方「抽一餐」立即出签，或点「抽一天」一次排出三餐。</p>
+            {#if addedHint}
+              <p class="bridge-feedback">{addedHint}，<a href="/#/plan">查看今日搭配</a></p>
+            {/if}
           </div>
-        {/if}
+        {/key}
+      {:else if error}
+        <p class="banner banner-warn" role="alert">{error}</p>
+      {/if}
+    </div>
+
+    <div class="draw-bar">
+      <button class="btn btn-primary btn-lg" type="button" on:click={drawOne}>
+        {meal ? "再抽一餐" : "抽一餐"}
+      </button>
+    </div>
+
+    <p class="draw-alt">
+      或者 <a href="/#/day">抽一天</a><span class="dot">·</span><a href="/#/week">抽一周</a>
+    </p>
+  </section>
+
+  <footer class="home-foot">
+    <a class="foot-item" href="/#/plan">
+      <span class="foot-label">今日搭配</span>
+      <span class="foot-val nums">{todayKcal} / {todayTarget} kcal</span>
+    </a>
+    <a class="foot-item" href="/#/log">
+      <span class="foot-label">饮食打卡</span>
+      <span class="foot-val nums">{loggedCount > 0 ? `${loggedKcal} kcal · ${loggedCount} 项` : "尚未打卡"}</span>
+    </a>
+    <details class="lib-draw">
+      <summary class="foot-item">
+        <span class="foot-label">菜品库</span>
+        <span class="foot-val">从我的菜里抽一道</span>
+      </summary>
+      <div class="lib-draw-body">
+        <DishDraw />
       </div>
-    </section>
-
-    <aside class="home-side">
-      <section class="panel panel-tight ledger-snapshot" aria-label="今日饮食台账">
-        <div class="panel-head">
-          <h2>今日台账</h2>
-          <a class="side-link" href="/#/targets">设定热量目标 →</a>
-        </div>
-        <div class="snap-grid">
-          <a class="snap-cell" href="/#/plan">
-            <span class="snap-label">今日搭配</span>
-            <strong class="snap-val nums">{todayKcal} <small>/ {todayTarget} kcal</small></strong>
-            <span class="snap-act">管理预算与食材 →</span>
-          </a>
-          <a class="snap-cell" href="/#/log">
-            <span class="snap-label">饮食打卡</span>
-            <strong class="snap-val nums">{loggedCount > 0 ? `${loggedKcal} kcal` : "尚未打卡"}</strong>
-            <span class="snap-act">{loggedCount > 0 ? `已记 ${loggedCount} 项 · 看趋势 →` : "一键打卡与 7 天复盘 →"}</span>
-          </a>
-        </div>
-        <div class="quick-links">
-          <a href="/#/weekly">一周餐单与采购清单</a>
-          <a href="/#/library">我的菜品库</a>
-          <a href="/#/targets">热量目标计算器</a>
-        </div>
-      </section>
-
-      <DishDraw />
-    </aside>
-  </div>
+    </details>
+  </footer>
 </div>
 
 <style>
-  .home-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 1.25rem;
-    align-items: start;
+  .home {
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100vh - 7rem);
   }
 
-  @media (min-width: 860px) {
-    .home-grid {
-      grid-template-columns: 1.3fr 0.95fr;
-    }
+  .home-draw {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: clamp(2.5rem, 9vh, 6rem) 0 clamp(2.5rem, 7vh, 4.5rem);
   }
 
   .hero-title {
     margin: 0;
-    font-size: clamp(1.45rem, 2.5vw, 1.95rem);
+    font-size: clamp(1.75rem, 4.2vw, 2.75rem);
     font-weight: 700;
-    line-height: 1.25;
-    letter-spacing: -0.02em;
-    max-width: none;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+    max-width: 16em;
     text-wrap: balance;
   }
 
-  .hero-desc {
-    margin: 0.5rem 0 0;
-    color: var(--ink-soft);
-    font-size: 0.92rem;
-    max-width: 42ch;
-  }
-
-  .draw-bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.55rem;
-    margin-top: 1.25rem;
-    padding-bottom: 1.15rem;
-    border-bottom: 1px solid var(--line);
-  }
+  .draw-stage:empty { display: none; }
 
   .draw-stage {
-    margin-top: 1rem;
+    width: min(100%, 34rem);
+    margin-top: 2.25rem;
   }
 
-  .empty-ticket {
-    padding: 1rem 1.1rem;
-    border: 1px dashed var(--line);
-    border-left: 3px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
+  .drawn { margin-top: 0; }
+
+  .drawn-slip {
+    margin: 0;
+    padding: 1.5rem 0 1.25rem;
+    border-top: 1px solid var(--ink);
+    border-bottom: 1px solid var(--line);
+    text-align: left;
   }
 
-  .empty-ticket-row {
+  .drawn-row {
     display: grid;
-    grid-template-columns: 3.1rem 1fr;
-    gap: 0.65rem;
+    grid-template-columns: 3rem 1fr;
+    gap: 0.75rem;
     align-items: baseline;
-    margin-top: 0.4rem;
   }
 
-  .empty-ticket-row:first-child { margin-top: 0; }
+  .drawn-row + .drawn-row { margin-top: 0.6rem; }
 
-  .empty-val {
-    font-size: 0.94rem;
-    font-weight: 700;
-    color: var(--ink-soft);
-  }
-
-  .empty-note {
-    margin: 0.75rem 0 0;
-    font-size: 0.84rem;
+  .drawn-row dt {
     color: var(--ink-muted);
+    font-size: 0.85rem;
   }
+
+  .drawn-row dd {
+    margin: 0;
+    font-size: 1.05rem;
+  }
+
+  .drawn-main dd {
+    font-size: clamp(1.25rem, 2.6vw, 1.6rem);
+    font-weight: 700;
+    line-height: 1.45;
+  }
+
+  .sep { color: var(--ink-muted); font-weight: 400; }
 
   .draw-bridge {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 0.55rem;
-    margin-top: 0.85rem;
+    justify-content: center;
+    align-items: baseline;
+    gap: 0.35rem 0.9rem;
+    margin-top: 1rem;
+    font-size: 0.92rem;
+    color: var(--ink-soft);
+  }
+
+  .text-choice { display: inline-flex; gap: 0.75rem; }
+
+  .text-opt {
+    border: 0;
+    background: none;
+    padding: 0.2rem 0;
+    font: inherit;
+    color: var(--ink-muted);
+    cursor: pointer;
+  }
+
+  .text-opt.is-active {
+    color: var(--ink);
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 5px;
+  }
+
+  .link-btn {
+    border: 0;
+    background: none;
+    padding: 0.2rem 0;
+    font: inherit;
+    color: var(--accent-ink);
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 5px;
   }
 
   .bridge-feedback {
     margin: 0.6rem 0 0;
-    font-size: 0.86rem;
-    font-weight: 700;
+    font-size: 0.9rem;
     color: var(--accent-ink);
   }
 
-  .bridge-feedback a {
+  .bridge-feedback a { color: inherit; }
+
+  .draw-bar { margin-top: 2.25rem; }
+
+  .draw-alt {
+    margin: 1.1rem 0 0;
+    color: var(--ink-muted);
+    font-size: 0.95rem;
+  }
+
+  .draw-alt a {
     color: var(--ink);
-    text-underline-offset: 3px;
-  }
-
-  .home-side {
-    display: flex;
-    flex-direction: column;
-    gap: 1.1rem;
-    min-width: 0;
-  }
-
-  .side-link {
-    font-size: 0.82rem;
-    font-weight: 700;
-    color: var(--accent-ink);
     text-decoration: none;
+    padding: 0.3rem 0.15rem;
   }
 
-  .side-link:hover { text-decoration: underline; }
+  .draw-alt a:hover { text-decoration: underline; text-underline-offset: 5px; }
 
-  .snap-grid {
+  .dot { margin: 0 0.6rem; color: var(--line-strong); opacity: 0.35; }
+
+  .home-foot {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.65rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem 2rem;
+    padding: 1.25rem 0 0.5rem;
+    border-top: 1px solid var(--line);
   }
 
-  .snap-cell {
+  .foot-item {
     display: flex;
     flex-direction: column;
-    gap: 0.25rem;
-    padding: 0.75rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--paper);
+    gap: 0.15rem;
     color: var(--ink);
     text-decoration: none;
     min-width: 0;
-    transition: border-color 0.14s var(--ease);
+    cursor: pointer;
   }
 
-  .snap-cell:hover { border-color: var(--accent); }
+  .foot-label { font-size: 0.8rem; color: var(--ink-muted); }
+  .foot-val { font-size: 0.95rem; }
+  .foot-item:hover .foot-val { text-decoration: underline; text-underline-offset: 4px; }
 
-  .snap-label { font-size: 0.78rem; font-weight: 700; color: var(--ink-muted); }
-  .snap-val { font-size: 1.05rem; line-height: 1.25; }
-  .snap-val small { font-size: 0.76rem; font-weight: 400; color: var(--ink-soft); }
-  .snap-act { font-size: 0.76rem; font-weight: 700; color: var(--accent-ink); margin-top: 0.15rem; }
+  .lib-draw { position: relative; min-width: 0; }
+  .lib-draw summary { list-style: none; }
+  .lib-draw summary::-webkit-details-marker { display: none; }
 
-  .quick-links {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem 1rem;
-    margin-top: 0.85rem;
-    padding-top: 0.75rem;
-    border-top: 1px solid var(--line);
-    font-size: 0.84rem;
+  .lib-draw-body {
+    margin-top: 0.9rem;
   }
 
-  .quick-links a {
-    color: var(--ink-soft);
-    text-decoration: none;
-    font-weight: 700;
+  @media (min-width: 720px) {
+    .lib-draw-body {
+      position: absolute;
+      right: 0;
+      bottom: calc(100% + 0.75rem);
+      width: 22rem;
+      padding: 1.1rem 1.2rem;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      box-shadow: 0 12px 32px rgba(20, 30, 25, 0.08);
+      z-index: 5;
+    }
   }
 
-  .quick-links a:hover {
-    color: var(--ink);
-    text-decoration: underline;
-  }
-
-  @media (max-width: 480px) {
-    .snap-grid { grid-template-columns: 1fr; }
+  @media (max-width: 560px) {
+    .home-foot { grid-template-columns: 1fr 1fr; }
+    .lib-draw { grid-column: 1 / -1; }
   }
 </style>

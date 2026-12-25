@@ -89,7 +89,7 @@
       {/if}
       {#if savedDay}
         <p class="banner banner-ok" style="margin-top: 1rem;">
-          已写入今日三餐清单 · <a href="/#/plan" style="color: inherit; font-weight: 700;">前往查看热量与营养预算 →</a>
+          已写入今日三餐清单 · <a href="/#/plan" style="color: inherit; font-weight: 700;">前往查看热量与营养预算</a>
         </p>
       {/if}
     </section>

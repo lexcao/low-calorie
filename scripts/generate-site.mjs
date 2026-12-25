@@ -77,6 +77,8 @@ const appHtml = `
 
 const aboutHtml = `
 <section id="about" class="essay">
+  <details class="essay-more">
+  <summary>关于三餐签</summary>
   <div>
     <h2 class="text-2xl font-bold text-gray-900">这个页面做什么</h2>
     <p class="mt-3 leading-7">${escapeHtml(branding.description)}</p>
@@ -113,6 +115,7 @@ const aboutHtml = `
     </div>
     <p class="mt-8 text-sm text-gray-600">站点地址：${escapeHtml(branding.url)}</p>
   </div>
+</details>
 </section>`.trim()
 
 const replacements = {

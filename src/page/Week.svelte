@@ -50,7 +50,7 @@
   <div class="page-head">
     <div>
       <h2 class="page-title">一周三餐签</h2>
-      <p class="page-sub">按周日到周六随机排满七天；如需按热量上限生成与采购清单，可前往 <a href="/#/weekly" style="color: var(--accent-ink); font-weight: 700;">一周餐单 →</a></p>
+      <p class="page-sub">按周日到周六随机排满七天；如需按热量上限生成与采购清单，可前往 <a href="/#/weekly" style="color: var(--accent-ink); font-weight: 700;">一周餐单</a></p>
     </div>
     <button class="btn btn-ink" type="button" on:click={redraw}>再抽一次</button>
   </div>

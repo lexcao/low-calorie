@@ -121,7 +121,7 @@
       <div class="cfg-block">
         <div class="cfg-label">
           <strong>每日热量上限</strong>
-          <a href="/#/targets">热量目标计算器 →</a>
+          <a href="/#/targets">热量目标计算器</a>
         </div>
         <div class="cfg-row" role="group" aria-label="每日热量上限档位">
           {#each CALORIE_PRESETS as preset}
@@ -165,9 +165,9 @@
         {plannedDays > 0 ? '重新生成未锁定餐次' : '生成一周餐单'}
       </button>
       <button type="button" class="btn btn-ghost btn-sm" on:click={() => showAvoid = !showAvoid}>
-        忌口设置{avoid.length ? `（已选 ${avoid.length} 项）` : ''} {showAvoid ? '▲' : '▼'}
+        忌口设置{avoid.length ? `（已选 ${avoid.length} 项）` : ''}
       </button>
-      <a class="cfg-link" href="/#/library">管理菜品库（{availableDishes(dishes, avoid).length} 道可用）→</a>
+      <a class="cfg-link" href="/#/library">管理菜品库（{availableDishes(dishes, avoid).length} 道可用）</a>
     </div>
 
     {#if showAvoid}

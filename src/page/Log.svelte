@@ -177,8 +177,8 @@
             <strong>还没有设定热量目标</strong>
             <p>设定目标后这里会计算当日热量与蛋白质缺口。</p>
             <div class="guide-links">
-              <a class="btn btn-ink btn-sm" href="/#/targets">去热量目标计算器 →</a>
-              <a class="btn btn-sm" href="/#/plan">去今日搭配设置预算 →</a>
+              <a class="btn btn-ink btn-sm" href="/#/targets">去热量目标计算器</a>
+              <a class="btn btn-sm" href="/#/plan">去今日搭配设置预算</a>
             </div>
             <p class="no-target-sum nums">当天已记录 {totals.calories} kcal · 蛋白质 {totals.protein} g</p>
           </div>
@@ -190,7 +190,7 @@
           <button type="button" class="btn btn-accent" on:click={oneClick}>从今日搭配一键打卡</button>
           <span class="oneclick-note">
             {plan.entries.length ? `今日搭配 ${plan.entries.length} 项（${planPending} 项未打卡）` : '今日搭配为空'} ·
-            <a href="/#/plan">查看今日搭配 →</a>
+            <a href="/#/plan">查看今日搭配</a>
           </span>
         </div>
       {/if}
@@ -259,7 +259,7 @@
       {:else if tab === 'library'}
         <div class="lib-bar">
           <span>我的菜品库</span>
-          <a href="/#/library">管理菜品库 →</a>
+          <a href="/#/library">管理菜品库</a>
         </div>
         {#if !dishes.length || libraryBlocked === dishes.length}
           <p class="empty-entries">{drawDish(dishes, avoid).error} <a href="/#/library">前往菜品库</a></p>
