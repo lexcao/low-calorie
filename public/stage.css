@@ -1163,3 +1163,197 @@ body { font-size: 16px; line-height: 1.6; }
   text-decoration: underline !important;
   text-underline-offset: 5px !important;
 }
+
+/* ===== 让布局说话：主次与分组靠对齐、间距、字号；Logo 只留字标；统一单色图标 ===== */
+
+/* Logo：只留「三餐签」字标，与右侧「菜单」同一基线、同一墨色 */
+.mast {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.85rem 0 0;
+}
+.mast h1 { display: flex; align-items: center; }
+.brand-name {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--ink);
+  font-size: 1.02rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+}
+.nav-bar { top: 0.85rem; }
+.nav-menu-glyph { display: inline-flex; align-items: center; color: var(--ink); }
+.nav-menu-btn { gap: 0.4rem; }
+.nav-here { display: none; }
+
+/* 菜单：入口带图标，当前页靠字重，不靠底色块 */
+.nav-links {
+  min-width: 12rem;
+  padding: 0.5rem;
+  border-radius: 6px;
+  box-shadow: none;
+}
+.nav-link,
+.nav-link:first-child {
+  gap: 0.7rem;
+  border-radius: 4px;
+}
+.nav-link :global(.ico),
+.nav-link .ico { color: var(--ink-muted); }
+.nav-link.is-active .ico { color: var(--ink); }
+.nav-link:hover { background: transparent; color: var(--ink); }
+.nav-link:hover .ico { color: var(--ink); }
+
+/* 图标与文字的通用对齐 */
+.with-ico,
+.btn,
+.seg-tab,
+.cat-btn,
+.mini-btn,
+.date-btn,
+.file-btn,
+.slot-sep,
+.foot-label,
+.draw-alt a,
+.target-source a,
+.cfg-label a,
+.cfg-link,
+.avoid-title,
+.avoid-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.btn { justify-content: center; }
+.with-ico .ico { color: var(--ink-muted); }
+
+/* 首页：底部三个入口靠留白与对齐分组，去掉分隔线 */
+.home-foot {
+  border-top: 0;
+  gap: 1.5rem 3rem;
+  padding-top: 0;
+  margin-top: 1rem;
+}
+.foot-label { gap: 0.4rem; }
+.foot-label .ico { color: var(--ink-muted); }
+.foot-val { padding-left: calc(16px + 0.4rem); }
+.draw-alt { display: flex; justify-content: center; align-items: center; gap: 1.5rem; }
+.draw-alt a { gap: 0.35rem; color: var(--ink-soft); }
+.draw-alt a:hover { color: var(--ink); text-decoration: none; }
+.drawn-slip { border-top: 0; border-bottom: 0; padding-top: 0.5rem; }
+.ritual { margin-top: 0; }
+
+/* 页脚说明：与正文之间只留白 */
+.essay { border-top: 0; margin-top: 4.5rem; padding-top: 0; }
+
+/* 选项：选中靠字重和墨色，去掉下划线 */
+.seg-tab,
+.seg-tab.is-active,
+.seg-tab[aria-selected="true"],
+.workbench .cat-btn,
+.workbench .cat-btn.is-active,
+.workbench .date-btn,
+.workbench .date-btn.is-active,
+.workbench .preset-group .btn,
+.workbench .cfg-row .btn,
+.workbench .preset-group .btn.btn-ink,
+.workbench .cfg-row .btn.btn-ink,
+.workbench .cal-day button {
+  border-bottom: 0 !important;
+  text-decoration: none !important;
+}
+.seg-tabs { gap: 1.25rem; }
+.seg-tab { color: var(--ink-muted); }
+.seg-tab .ico { color: var(--ink-muted); }
+.seg-tab.is-active,
+.seg-tab[aria-selected="true"] { color: var(--ink); font-weight: 700; }
+.seg-tab.is-active .ico,
+.seg-tab[aria-selected="true"] .ico { color: var(--ink); }
+
+.workbench .cat-btn { color: var(--ink-muted) !important; font-weight: 400 !important; margin-right: 1.1rem !important; }
+.workbench .cat-btn.is-active { color: var(--ink) !important; font-weight: 700 !important; }
+.workbench .date-btn { color: var(--ink-muted); }
+.workbench .date-btn.is-active { color: var(--ink) !important; font-weight: 700; }
+.workbench .preset-group .btn,
+.workbench .cfg-row .btn { color: var(--ink-muted); font-weight: 400; }
+.workbench .preset-group .btn.btn-ink,
+.workbench .cfg-row .btn.btn-ink { color: var(--ink) !important; font-weight: 700; }
+.workbench .cal-day button.is-selected { font-weight: 700; }
+
+.text-opt.is-active { text-decoration: none; }
+.link-btn { text-decoration: none; }
+.btn-ghost,
+.btn-text { text-decoration: none; color: var(--ink-soft); }
+.btn-ghost:hover:not(:disabled),
+.btn-text:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 4px; }
+.workbench .guide-links .btn { text-decoration: none !important; }
+
+/* 列表：行与行之间用间距，不用细线 */
+.workbench .food-row,
+.workbench .entry-row,
+.workbench .dish-row,
+.workbench .meal-row {
+  border-bottom: 0 !important;
+  border-top: 0 !important;
+}
+.workbench .food-row { padding-top: 0.55rem !important; padding-bottom: 0.55rem !important; }
+.workbench .filter-bar { border-bottom: 0 !important; padding-bottom: 0.25rem !important; margin-bottom: 0.75rem; }
+.workbench .entries-head { border-bottom: 0 !important; }
+.workbench .slot-block {
+  border-top: 0 !important;
+  padding-top: 0 !important;
+  margin-top: 1.4rem;
+}
+.workbench .slot-block:first-child { margin-top: 0.25rem; }
+.workbench .slot-block.is-active .slot-name { color: var(--ink); }
+.workbench .slot-name { display: inline-flex; align-items: center; gap: 0.4rem; }
+.workbench .slot-name .ico { color: var(--ink-muted); }
+.workbench .target-bar { border-top: 0 !important; margin-top: 1.75rem; padding-top: 0 !important; }
+.workbench .oneclick { border-top: 0 !important; margin-top: 1.75rem !important; padding-top: 0 !important; }
+.workbench .config-foot { border-top: 0 !important; margin-top: 1.75rem !important; padding-top: 0 !important; }
+.workbench .day-head { border-bottom: 0 !important; }
+.workbench .meal-foot { border-top: 0 !important; }
+.workbench .add-btn { border-color: transparent !important; color: var(--ink-soft); }
+.workbench .add-btn:hover:not(:disabled) { background: var(--surface-alt) !important; color: var(--ink); }
+.avoid-toggle { display: flex; align-items: center; justify-content: space-between; width: 100%; }
+.avoid-state { color: var(--ink-muted); font-size: 0.88rem; }
+.slot-sep { gap: 0.35rem; }
+
+/* 预算区：三组营养素靠列间距分开 */
+.workbench .macro-grid { gap: 1.25rem 2.25rem; }
+
+@media (max-width: 560px) {
+  .home-foot { gap: 1.25rem 1.5rem; }
+  .mast { padding-top: 0.6rem; }
+  .nav-bar { top: 0.6rem; }
+}
+
+/* 第二轮：覆盖组件内更高优先级的分隔线与卡片框 */
+.home .home-foot { border-top: 0 !important; }
+.home .drawn-slip { border-top: 0 !important; border-bottom: 0 !important; }
+.workbench .chart-card {
+  border: 0 !important;
+  background: transparent !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+.workbench .chart-grid, .workbench .charts { column-gap: 3rem; }
+.workbench .no-target {
+  border: 0 !important;
+  background: transparent !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+.workbench .date-strip { border: 0 !important; background: transparent !important; padding: 0 !important; }
+.workbench .day-macros { border-top: 0 !important; margin-top: 0.9rem !important; padding-top: 0 !important; }
+.workbench .ledger-table th,
+.workbench .ledger-table td { border-bottom: 0 !important; }
+.workbench .ledger-table th { background: transparent !important; padding-bottom: 0.2rem; }
+.workbench .ledger-table td { padding-top: 0.42rem; padding-bottom: 0.42rem; }
+.workbench .ledger-table th:first-child,
+.workbench .ledger-table td:first-child { padding-left: 0; }
+.slip, .slip.is-today-slip { border-top: 0 !important; }
+.slips, .slips-week { row-gap: 1.6rem; }

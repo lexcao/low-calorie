@@ -57,10 +57,7 @@ const jsonLd = {
 
 const headerHtml = `
 <header class="mast">
-  <h1>
-    <img class="brand-wordmark mark-light" src="${escapeHtml(wordmarkSrc)}" alt="${escapeHtml(branding.fullName)}" width="520" height="200">
-    <img class="brand-wordmark mark-dark" src="${escapeHtml(versioned(branding.icons.wordmarkDark))}" alt="" width="520" height="200">
-  </h1>
+  <h1><a class="brand-name" href="/">三餐签</a></h1>
 </header>`.trim()
 
 const appHtml = `
@@ -173,7 +170,7 @@ for (const needle of [
   "favicon-16.png?v=1",
   "favicon.ico?v=1",
   "apple-touch-icon.png?v=1",
-  "wordmark-light.svg?v=1",
+  "class=\"brand-name\"",
   branding.description,
 ]) {
   if (!html.includes(needle)) {

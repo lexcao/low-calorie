@@ -5,6 +5,7 @@
   import AvoidPicker from "../component/AvoidPicker.svelte";
   import { onMount } from "svelte";
   import TopBar from "../component/TopBar.svelte";
+  import Icon from "../component/Icon.svelte";
   import {
     CALORIE_PRESETS,
     FOOD_CATEGORIES,
@@ -215,6 +216,8 @@
     };
   });
   $: summaryText = generateDailySummary(plan, dateLabel);
+  const slotIcon = { breakfast: "sunrise", lunch: "sun", dinner: "moon", snack: "apple" };
+  const catIcon = { sancan: "salad", takeout: "soup", home: "utensils", mine: "book" };
 </script>
 
 <main class="workbench">
@@ -326,7 +329,7 @@
       </form>
       <span class="target-source">
         {#if synced !== null && plan.calorieTarget === synced}已同步计算器 · {/if}
-        <a href="/#/targets">热量目标计算器</a>
+        <a href="/#/targets"><Icon name="calculator" size={15} />热量目标计算器</a>
       </span>
     </div>
   </section>
@@ -346,12 +349,12 @@
               class:is-active={activeSlot === group.id}
               on:click={() => { activeSlot = group.id; }}
             >
-              {group.label}{#if group.items.length > 0}<span class="tab-cnt nums"> {group.items.length}</span>{/if}
+              <Icon name={slotIcon[group.id]} size={16} />{group.label}{#if group.items.length > 0}<span class="tab-cnt nums"> {group.items.length}</span>{/if}
             </button>
           {/each}
         </div>
         <button type="button" class="btn btn-ghost btn-sm" on:click={toggleCustomForm}>
-          {showCustomForm ? "收起自定义" : "＋ 自定义食物"}
+          <Icon name={showCustomForm ? "chevron-up" : "plus"} size={15} />{showCustomForm ? "收起自定义" : "自定义食物"}
         </button>
       </div>
 
@@ -409,7 +412,7 @@
               class="cat-btn"
               class:is-active={!searchQuery.trim() && activeCategory === cat.id}
               on:click={() => { activeCategory = cat.id; searchQuery = ""; }}
-            >{cat.label}</button>
+            ><Icon name={catIcon[cat.id] || "book"} size={15} />{cat.label}</button>
           {/each}
         </div>
         <div class="search-wrap">
@@ -456,7 +459,7 @@
                 disabled={food.source === "dish" && dishConflicts(food, avoid).length > 0}
                 aria-label={`将${food.name}加入${activeSlotLabel}`}
                 on:click={() => handleQuickAdd(food)}
-              >{justAddedId === food.id ? "✓" : "＋"}</button>
+              ><Icon name={justAddedId === food.id ? "check" : "plus"} size={16} /></button>
             </div>
           {/each}
         </div>
@@ -469,7 +472,7 @@
         <div class="panel-head">
           <h3>今日餐单明细</h3>
           <div class="slot-foot-acts">
-            <button type="button" class="btn btn-ink btn-sm" on:click={() => { showSummary = true; copied = false; }}>生成小结</button>
+            <button type="button" class="btn btn-ink btn-sm" on:click={() => { showSummary = true; copied = false; }}><Icon name="copy" size={15} />生成小结</button>
             <button
               type="button"
               class="btn btn-sm"
@@ -486,7 +489,7 @@
             <article class="slot-block" class:is-active={activeSlot === group.id}>
               <header class="slot-head">
                 <div class="slot-title-wrap">
-                  <h4 class="slot-name">{group.label}</h4>
+                  <h4 class="slot-name"><Icon name={slotIcon[group.id]} size={16} />{group.label}</h4>
                   <span class="slot-kcal nums">{group.totals.calories} kcal</span>
                 </div>
                 {#if group.items.length > 0}
@@ -518,7 +521,7 @@
                           <span class="step-val nums">{entry.servings}份</span>
                           <button type="button" class="step-btn" aria-label="增加0.5份" on:click={() => handleStepServing(entry.id, 0.5)}>＋</button>
                         </div>
-                        <button type="button" class="remove-btn" aria-label={`删除${entry.name}`} on:click={() => handleRemoveEntry(entry.id)}>×</button>
+                        <button type="button" class="remove-btn" aria-label={`删除${entry.name}`} on:click={() => handleRemoveEntry(entry.id)}><Icon name="x" size={15} /></button>
                       </div>
                     </li>
                   {/each}
@@ -531,8 +534,8 @@
 
       <section class="panel panel-tight avoid-panel">
         <button type="button" class="avoid-toggle" on:click={() => showAvoid = !showAvoid} aria-expanded={showAvoid}>
-          <span><strong>忌口设置</strong>{avoid.length ? `（已避开 ${avoid.length} 项）` : '（未设置）'}</span>
-          <span>{showAvoid ? '收起' : '展开'}</span>
+          <span class="avoid-title"><Icon name="ban" size={16} /><strong>忌口设置</strong>{avoid.length ? `（已避开 ${avoid.length} 项）` : '（未设置）'}</span>
+          <span class="avoid-state">{showAvoid ? '收起' : '展开'}<Icon name={showAvoid ? "chevron-up" : "chevron-down"} size={15} /></span>
         </button>
         {#if showAvoid}
           <div class="avoid-inner">

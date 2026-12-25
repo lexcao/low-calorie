@@ -1,6 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import TopBar from '../component/TopBar.svelte';
+  import Icon from '../component/Icon.svelte';
   import { calculateTargets, loadProfile, saveProfile, syncTargets, loadSyncedTarget } from '../helper/targets.mjs';
   import { loadPlanFromStorage, TARGET_STORAGE_KEY } from '../helper/planner.mjs';
   import { WEEKLY_KEY, deserializeWeekly } from '../helper/weekly.mjs';
@@ -52,7 +53,7 @@
   <div class="targets-grid">
     <section class="panel" aria-label="身体与活动参数">
       <div class="panel-head">
-        <h3>基础参数</h3>
+        <h3 class="with-ico"><Icon name="pencil" size={17} />基础参数</h3>
         <span class="panel-note">每日缺口：温和 275 / 标准 550 / 较快 825 kcal</span>
       </div>
       <div class="form-grid">
@@ -136,7 +137,7 @@
 
     <section class="panel result-panel" aria-label="热量估算结果">
       <div class="panel-head">
-        <h3>估算结果</h3>
+        <h3 class="with-ico"><Icon name="target" size={17} />估算结果</h3>
         <span class="panel-note">蛋白质 30% · 碳水 45% · 脂肪 25%</span>
       </div>
 
@@ -176,7 +177,7 @@
         {/each}
 
         <div class="sync-area">
-          <button class="btn btn-ink" type="button" on:click={() => sync()}>一键同步到今日搭配和一周餐单</button>
+          <button class="btn btn-ink" type="button" on:click={() => sync()}><Icon name="refresh" size={16} />一键同步到今日搭配和一周餐单</button>
         </div>
 
         {#if pending}

@@ -1,7 +1,7 @@
 <script>
   import DishDraw from "../component/DishDraw.svelte";
   import TopBar from "../component/TopBar.svelte";
-  import Sticks from "../component/Sticks.svelte";
+  import Icon from '../component/Icon.svelte';
   import Slip from "../component/Slip.svelte";
   import { onMount } from "svelte";
   import { drawWeek, loadAvoid } from "../helper/avoid.mjs";
@@ -52,7 +52,7 @@
       <h2 class="page-title">一周三餐签</h2>
       <p class="page-sub">按周日到周六随机排满七天；如需按热量上限生成与采购清单，可前往 <a href="/#/weekly" style="color: var(--accent-ink); font-weight: 700;">一周餐单</a></p>
     </div>
-    <button class="btn btn-ink" type="button" on:click={redraw}>再抽一次</button>
+    <button class="btn btn-ink" type="button" on:click={redraw}><Icon name="refresh" size={16} />再抽一次</button>
   </div>
 
   {#if error}
@@ -62,7 +62,6 @@
   {#if days}
     {#key token}
       <div class="ritual" style="margin-top: 0;">
-        <Sticks />
         <div class="slips-week" aria-live="polite">
           {#each days as day, i}
             <Slip

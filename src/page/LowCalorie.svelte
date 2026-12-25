@@ -13,7 +13,7 @@
     savePlanToStorage,
   } from "../helper/planner.mjs";
   import { loadLog, dayEntries, summarizeEntries } from "../helper/log.mjs";
-  import Sticks from "../component/Sticks.svelte";
+  import Icon from "../component/Icon.svelte";
 
   let error = "";
   let meal = null;
@@ -68,7 +68,6 @@
       {#if meal}
         {#key token}
           <div class="ritual drawn">
-            <Sticks />
             <dl class="drawn-slip">
               <div class="drawn-row">
                 <dt>做法</dt>
@@ -104,22 +103,22 @@
     </div>
 
     <p class="draw-alt">
-      或者 <a href="/#/day">抽一天</a><span class="dot">·</span><a href="/#/week">抽一周</a>
+      或者<a href="/#/day"><Icon name="sunrise" size={16} />抽一天</a><a href="/#/week"><Icon name="calendar-days" size={16} />抽一周</a>
     </p>
   </section>
 
   <footer class="home-foot">
     <a class="foot-item" href="/#/plan">
-      <span class="foot-label">今日搭配</span>
+      <span class="foot-label"><Icon name="utensils" size={16} />今日搭配</span>
       <span class="foot-val nums">{todayKcal} / {todayTarget} kcal</span>
     </a>
     <a class="foot-item" href="/#/log">
-      <span class="foot-label">饮食打卡</span>
+      <span class="foot-label"><Icon name="clipboard" size={16} />饮食打卡</span>
       <span class="foot-val nums">{loggedCount > 0 ? `${loggedKcal} kcal · ${loggedCount} 项` : "尚未打卡"}</span>
     </a>
     <details class="lib-draw">
       <summary class="foot-item">
-        <span class="foot-label">菜品库</span>
+        <span class="foot-label"><Icon name="book" size={16} />菜品库</span>
         <span class="foot-val">从我的菜里抽一道</span>
       </summary>
       <div class="lib-draw-body">

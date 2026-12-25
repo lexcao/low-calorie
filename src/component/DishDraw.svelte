@@ -1,4 +1,5 @@
 <script>
+  import Icon from "./Icon.svelte";
   import { drawDish, loadDishes, dishConflicts } from '../helper/dishes.mjs';
   import { loadAvoid } from '../helper/avoid.mjs';
   import { MEAL_SLOTS, loadPlanFromStorage, addEntryToPlan, savePlanToStorage } from '../helper/planner.mjs';
@@ -22,7 +23,7 @@
 
 <section class="dish-draw" aria-label="从我的菜品库抽签">
   <div class="dd-actions">
-    <button class="btn btn-ghost btn-sm" type="button" on:click={draw}>{dish ? '再抽一道' : '从我的菜品库抽一道'}</button>
+    <button class="btn btn-ghost btn-sm" type="button" on:click={draw}><Icon name={dish ? 'refresh' : 'shuffle'} size={15} />{dish ? '再抽一道' : '从我的菜品库抽一道'}</button>
     <a class="dd-link" href="/#/library">管理菜品库</a>
   </div>
   <div aria-live="polite">

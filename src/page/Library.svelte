@@ -1,6 +1,7 @@
 <script>
   import { onMount, tick } from 'svelte';
   import TopBar from '../component/TopBar.svelte';
+  import Icon from '../component/Icon.svelte';
   import { AVOID_GROUPS, loadAvoid } from '../helper/avoid.mjs';
   import { DISH_CATEGORIES, loadDishes, saveDishes, upsertDish, deleteDish, dishConflicts } from '../helper/dishes.mjs';
   import { MEAL_SLOTS, addEntryToPlan, loadPlanFromStorage, savePlanToStorage } from '../helper/planner.mjs';
@@ -68,7 +69,7 @@
   <div class="lib-grid">
     <section class="panel" aria-label="新增或编辑菜品">
       <div class="panel-head">
-        <h3>{form.id ? '编辑菜品' : '新增菜品'}</h3>
+        <h3 class="with-ico"><Icon name={form.id ? "pencil" : "plus"} size={17} />{form.id ? '编辑菜品' : '新增菜品'}</h3>
         {#if form.id}
           <button class="btn btn-ghost btn-sm" type="button" on:click={() => { form = empty(); other = ''; }}>取消编辑</button>
         {/if}
@@ -126,14 +127,14 @@
         {/if}
 
         <div class="form-foot">
-          <button class="btn btn-ink" type="submit">保存菜品</button>
+          <button class="btn btn-ink" type="submit"><Icon name="check" size={16} />保存菜品</button>
         </div>
       </form>
     </section>
 
     <section class="panel" aria-label="已保存的菜品列表">
       <div class="panel-head">
-        <h3>已保存的菜</h3>
+        <h3 class="with-ico"><Icon name="book" size={17} />已保存的菜</h3>
         <label class="slot-inline">
           <span>加入餐次</span>
           <select class="field-select" bind:value={slot}>
@@ -169,9 +170,9 @@
                 <p class="dish-conflict">含忌口：{dishConflicts(dish, avoid).join('、')}</p>
               {/if}
               <div class="dish-acts">
-                <button class="btn btn-accent btn-sm" type="button" disabled={dishConflicts(dish, avoid).length > 0} on:click={() => add(dish)}>加入今日搭配</button>
-                <button class="btn btn-ghost btn-sm" type="button" on:click={() => edit(dish)}>编辑</button>
-                <button class="btn btn-danger btn-sm" type="button" on:click={() => remove(dish.id)}>{deleting === dish.id ? '确认删除' : '删除'}</button>
+                <button class="btn btn-accent btn-sm" type="button" disabled={dishConflicts(dish, avoid).length > 0} on:click={() => add(dish)}><Icon name="plus" size={14} />加入今日搭配</button>
+                <button class="btn btn-ghost btn-sm" type="button" on:click={() => edit(dish)}><Icon name="pencil" size={14} />编辑</button>
+                <button class="btn btn-danger btn-sm" type="button" on:click={() => remove(dish.id)}><Icon name="trash" size={14} />{deleting === dish.id ? '确认删除' : '删除'}</button>
                 {#if deleting === dish.id}
                   <button class="btn btn-ghost btn-sm" type="button" on:click={() => deleting = ''}>取消</button>
                 {/if}

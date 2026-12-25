@@ -5,6 +5,7 @@
   import AvoidPicker from '../component/AvoidPicker.svelte';
   import { mealConflicts, loadAvoid } from '../helper/avoid.mjs';
   import TopBar from '../component/TopBar.svelte';
+  import Icon from '../component/Icon.svelte';
   import { CALORIE_PRESETS, TARGET_STORAGE_KEY, clampCalorieTarget, computeTotals } from '../helper/planner.mjs';
   import { WEEKLY_KEY, SLOTS, createWeekly, deserializeWeekly, serializeWeekly, generateWeek, replaceMeal, toggleLock, toggleChecked, shoppingList } from '../helper/weekly.mjs';
 
@@ -99,6 +100,7 @@
     copied = true;
     setTimeout(() => copied = false, 2000);
   }
+  const slotIcon = { breakfast: "sunrise", lunch: "sun", dinner: "moon", snack: "apple" };
 </script>
 
 <main class="workbench">
@@ -120,8 +122,8 @@
     <div class="config-grid">
       <div class="cfg-block">
         <div class="cfg-label">
-          <strong>每日热量上限</strong>
-          <a href="/#/targets">热量目标计算器</a>
+          <strong class="with-ico"><Icon name="flame" size={16} />每日热量上限</strong>
+          <a href="/#/targets"><Icon name="calculator" size={14} />热量目标计算器</a>
         </div>
         <div class="cfg-row" role="group" aria-label="每日热量上限档位">
           {#each CALORIE_PRESETS as preset}
@@ -144,7 +146,7 @@
       </div>
 
       <div class="cfg-block">
-        <div class="cfg-label"><strong>口味偏好</strong></div>
+        <div class="cfg-label"><strong class="with-ico"><Icon name="salad" size={16} />口味偏好</strong></div>
         <div class="seg-tabs" role="group" aria-label="口味偏好">
           {#each preferences as pref}
             <button
@@ -161,13 +163,13 @@
     </div>
 
     <div class="config-foot">
-      <button type="button" class="btn btn-accent" on:click={generate}>
+      <button type="button" class="btn btn-accent" on:click={generate}><Icon name={plannedDays > 0 ? 'refresh' : 'calendar-range'} size={17} />
         {plannedDays > 0 ? '重新生成未锁定餐次' : '生成一周餐单'}
       </button>
-      <button type="button" class="btn btn-ghost btn-sm" on:click={() => showAvoid = !showAvoid}>
+      <button type="button" class="btn btn-ghost btn-sm" on:click={() => showAvoid = !showAvoid}><Icon name="ban" size={15} />
         忌口设置{avoid.length ? `（已选 ${avoid.length} 项）` : ''}
       </button>
-      <a class="cfg-link" href="/#/library">管理菜品库（{availableDishes(dishes, avoid).length} 道可用）</a>
+      <a class="cfg-link" href="/#/library"><Icon name="book" size={15} />管理菜品库（{availableDishes(dishes, avoid).length} 道可用）</a>
     </div>
 
     {#if showAvoid}
@@ -203,7 +205,7 @@
           {#each SLOTS as slot}
             <div class="meal-row">
               <div class="meal-top">
-                <span class="slip-label">{labels[slot]}</span>
+                <span class="slip-label with-ico"><Icon name={slotIcon[slot]} size={15} />{labels[slot]}</span>
                 {#if day.meals[slot]}
                   <div class="meal-name">
                     <strong>{day.meals[slot].name}</strong>
@@ -226,8 +228,8 @@
                       aria-pressed={!!day.meals[slot].locked}
                       aria-label={`${labels[slot]}${day.meals[slot].locked ? '，已锁定' : '，未锁定'}`}
                       on:click={() => save(toggleLock(state, i, slot))}
-                    >{day.meals[slot].locked ? '解锁' : '锁定'}</button>
-                    <button type="button" class="mini-btn" disabled={day.meals[slot].locked} on:click={() => changeMeal(i, slot)}>换一餐</button>
+                    ><Icon name={day.meals[slot].locked ? 'lock' : 'unlock'} size={13} />{day.meals[slot].locked ? '解锁' : '锁定'}</button>
+                    <button type="button" class="mini-btn" disabled={day.meals[slot].locked} on:click={() => changeMeal(i, slot)}><Icon name="refresh" size={13} />换一餐</button>
                   </div>
                 {/if}
                 {#if availableDishes(dishes, avoid).length > 0}
@@ -258,7 +260,7 @@
   <section class="panel shop-panel" aria-label="一周采购清单">
     <div class="panel-head">
       <div>
-        <h3>采购清单</h3>
+        <h3 class="with-ico"><Icon name="cart" size={17} />采购清单</h3>
         <span class="shop-sub">按食材分类汇总标准份量，勾选已购项。</span>
       </div>
       <div class="shop-ctrl">
@@ -267,7 +269,7 @@
           <span>只看未买</span>
         </label>
         <button type="button" class="btn btn-ghost btn-sm" disabled={!list.length} on:click={() => save({ ...state, checked: {} })}>清空勾选</button>
-        <button type="button" class="btn btn-ink btn-sm" disabled={!list.length} on:click={copyList}>{copied ? '✓ 已复制' : '一键复制'}</button>
+        <button type="button" class="btn btn-ink btn-sm" disabled={!list.length} on:click={copyList}><Icon name={copied ? 'check' : 'copy'} size={15} />{copied ? '已复制' : '一键复制'}</button>
       </div>
     </div>
 

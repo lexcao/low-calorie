@@ -1,6 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import TopBar from '../component/TopBar.svelte';
+  import Icon from '../component/Icon.svelte';
   import { MEAL_SLOTS, formatDateKey, loadPlanFromStorage } from '../helper/planner.mjs';
   import { loadDishes, dishConflicts, drawDish } from '../helper/dishes.mjs';
   import { loadAvoid } from '../helper/avoid.mjs';
@@ -120,6 +121,7 @@
   }
   const fmtDay = k => k.slice(5).replace('-', '/');
   const statusMark = { met: '✓', miss: '✕', empty: '·', 'no-target': '?' };
+  const slotIcon = { breakfast: "sunrise", lunch: "sun", dinner: "moon", snack: "apple" };
 </script>
 
 <main class="workbench">
@@ -147,7 +149,7 @@
     <!-- Left Column: Daily Gap Ledger + Entries -->
     <section class="panel" aria-labelledby="day-title">
       <div class="panel-head">
-        <h3 id="day-title">{selected === todayKey ? '今天' : selected} · {weekdayLabel(selected)}</h3>
+        <h3 id="day-title" class="with-ico"><Icon name="calendar" size={17} />{selected === todayKey ? '今天' : selected} · {weekdayLabel(selected)}</h3>
         {#if target.hasTarget}
           <span class="target-meta nums">目标 {target.calories} kcal · 蛋白 {target.protein}g（{target.source}）</span>
         {/if}
@@ -177,8 +179,8 @@
             <strong>还没有设定热量目标</strong>
             <p>设定目标后这里会计算当日热量与蛋白质缺口。</p>
             <div class="guide-links">
-              <a class="btn btn-ink btn-sm" href="/#/targets">去热量目标计算器</a>
-              <a class="btn btn-sm" href="/#/plan">去今日搭配设置预算</a>
+              <a class="btn btn-ink btn-sm" href="/#/targets"><Icon name="calculator" size={15} />去热量目标计算器</a>
+              <a class="btn btn-sm" href="/#/plan"><Icon name="utensils" size={15} />去今日搭配设置预算</a>
             </div>
             <p class="no-target-sum nums">当天已记录 {totals.calories} kcal · 蛋白质 {totals.protein} g</p>
           </div>
@@ -187,7 +189,7 @@
 
       {#if selected === todayKey}
         <div class="oneclick">
-          <button type="button" class="btn btn-accent" on:click={oneClick}>从今日搭配一键打卡</button>
+          <button type="button" class="btn btn-accent" on:click={oneClick}><Icon name="clipboard" size={17} />从今日搭配一键打卡</button>
           <span class="oneclick-note">
             {plan.entries.length ? `今日搭配 ${plan.entries.length} 项（${planPending} 项未打卡）` : '今日搭配为空'} ·
             <a href="/#/plan">查看今日搭配</a>
@@ -199,7 +201,7 @@
       {#if error}<p class="banner banner-warn" role="alert" style="margin-top: 0.65rem;">{error}</p>{/if}
 
       <div class="entries-head">
-        <h4>已记录明细</h4>
+        <h4 class="with-ico"><Icon name="utensils" size={16} />已记录明细</h4>
         <span class="nums entries-sum">{entries.length} 条 · {totals.calories} kcal · 蛋白 {totals.protein}g</span>
       </div>
 
@@ -209,7 +211,7 @@
 
       <ul class="entries" data-testid="entries">
         {#each groups as g}
-          <li class="slot-sep">{g.label}</li>
+          <li class="slot-sep"><Icon name={slotIcon[g.id]} size={15} />{g.label}</li>
           {#each g.items as e (e.id)}
             <li class="entry-row">
               <div class="entry-info">
@@ -219,10 +221,10 @@
               <div class="entry-right">
                 <span class="entry-kcal nums">{Math.round(e.calories * e.servings)} kcal · 蛋白 {Math.round(e.protein * e.servings * 10) / 10}g</span>
                 <div class="entry-ctrl">
-                  <button type="button" class="step-btn" aria-label={'减少 ' + e.name + ' 份数'} on:click={() => portion(e.id, -0.5)}>−</button>
+                  <button type="button" class="step-btn" aria-label={'减少 ' + e.name + ' 份数'} on:click={() => portion(e.id, -0.5)}><Icon name="minus" size={14} /></button>
                   <span class="servings nums">×{e.servings}</span>
-                  <button type="button" class="step-btn" aria-label={'增加 ' + e.name + ' 份数'} on:click={() => portion(e.id, 0.5)}>＋</button>
-                  <button type="button" class="btn btn-sm" class:btn-danger={deleting === e.id} class:btn-ghost={deleting !== e.id} on:click={() => remove(e.id)}>{deleting === e.id ? '确认删除' : '删除'}</button>
+                  <button type="button" class="step-btn" aria-label={'增加 ' + e.name + ' 份数'} on:click={() => portion(e.id, 0.5)}><Icon name="plus" size={14} /></button>
+                  <button type="button" class="btn btn-sm" class:btn-danger={deleting === e.id} class:btn-ghost={deleting !== e.id} on:click={() => remove(e.id)}><Icon name="trash" size={14} />{deleting === e.id ? '确认删除' : '删除'}</button>
                   {#if deleting === e.id}<button type="button" class="btn btn-ghost btn-sm" on:click={() => deleting = ''}>取消</button>{/if}
                 </div>
               </div>
@@ -235,13 +237,13 @@
     <!-- Right Column: Quick Manual Add -->
     <section class="panel" aria-labelledby="add-title">
       <div class="panel-head">
-        <h3 id="add-title">手动添加{selected === todayKey ? '' : '（' + fmtDay(selected) + '）'}</h3>
+        <h3 id="add-title" class="with-ico"><Icon name="plus" size={17} />手动添加{selected === todayKey ? '' : '（' + fmtDay(selected) + '）'}</h3>
       </div>
 
       <div class="seg-tabs add-tabs" role="tablist" aria-label="添加方式">
-        <button type="button" role="tab" class="seg-tab" aria-selected={tab === 'takeout'} on:click={() => tab = 'takeout'}>常见外食与家常菜</button>
-        <button type="button" role="tab" class="seg-tab" aria-selected={tab === 'library'} on:click={() => tab = 'library'}>我的菜品库</button>
-        <button type="button" role="tab" class="seg-tab" aria-selected={tab === 'manual'} on:click={() => tab = 'manual'}>手填</button>
+        <button type="button" role="tab" class="seg-tab" aria-selected={tab === 'takeout'} on:click={() => tab = 'takeout'}><Icon name="soup" size={15} />常见外食与家常菜</button>
+        <button type="button" role="tab" class="seg-tab" aria-selected={tab === 'library'} on:click={() => tab = 'library'}><Icon name="book" size={15} />我的菜品库</button>
+        <button type="button" role="tab" class="seg-tab" aria-selected={tab === 'manual'} on:click={() => tab = 'manual'}><Icon name="pencil" size={15} />手填</button>
       </div>
 
       {#if tab === 'takeout'}
@@ -252,7 +254,7 @@
                 <strong>{f.name}</strong>
                 <span class="nums">{f.portion} · {f.calories} kcal · 蛋白 {f.protein}g</span>
               </div>
-              <button type="button" class="btn btn-ghost btn-sm" on:click={() => addFood(f)} aria-label={'记录 ' + f.name}>＋ 记录</button>
+              <button type="button" class="btn btn-ghost btn-sm" on:click={() => addFood(f)} aria-label={'记录 ' + f.name}><Icon name="plus" size={14} />记录</button>
             </li>
           {/each}
         </ul>
@@ -272,7 +274,7 @@
                 <span class="nums">{d.category} · {d.calories} kcal · 蛋白 {d.protein}g</span>
                 {#if dishConflicts(d, avoid).length}<span class="conflict-txt">含忌口：{dishConflicts(d, avoid).join('、')}</span>{/if}
               </div>
-              <button type="button" class="btn btn-ghost btn-sm" disabled={dishConflicts(d, avoid).length > 0} on:click={() => addDish(d)} aria-label={'记录 ' + d.name}>＋ 记录</button>
+              <button type="button" class="btn btn-ghost btn-sm" disabled={dishConflicts(d, avoid).length > 0} on:click={() => addDish(d)} aria-label={'记录 ' + d.name}><Icon name="plus" size={14} />记录</button>
             </li>
           {/each}
         </ul>
@@ -320,7 +322,7 @@
   <section class="panel trend-panel" aria-labelledby="trend-title">
     <div class="panel-head">
       <div>
-        <h3 id="trend-title">近 7 天达标复盘</h3>
+        <h3 id="trend-title" class="with-ico"><Icon name="chart" size={17} />近 7 天达标复盘</h3>
         <p class="trend-summary nums" data-testid="trend-summary">近 7 天记录 <strong>{trend.loggedDays}</strong> 天，达标 <strong>{trend.metDays}</strong> 天</p>
       </div>
       <div class="legend">
@@ -412,13 +414,13 @@
   <section class="panel panel-tight io-panel" aria-labelledby="io-title">
     <div class="io-row">
       <div>
-        <h3 id="io-title" class="io-title">导出与恢复</h3>
+        <h3 id="io-title" class="io-title with-ico"><Icon name="download" size={17} />导出与恢复</h3>
         <p class="io-sub nums">仅含饮食打卡记录（当前 {savedCount.days} 天 · {savedCount.entries} 条），不含目标与菜品库。</p>
       </div>
       <div class="io-actions">
-        <button type="button" class="btn btn-sm" on:click={download}>导出 JSON</button>
+        <button type="button" class="btn btn-sm" on:click={download}><Icon name="download" size={15} />导出 JSON</button>
         <label class="btn btn-ghost btn-sm file-btn">
-          <span>从 JSON 恢复</span>
+          <Icon name="upload" size={15} /><span>从 JSON 恢复</span>
           <input bind:this={fileInput} class="sr-only" type="file" accept="application/json,.json" on:change={onFile} />
         </label>
       </div>
