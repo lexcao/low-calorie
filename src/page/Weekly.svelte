@@ -3,7 +3,7 @@
   import { loadDishes, availableDishes, drawDish, dishAsMeal } from '../helper/dishes.mjs';
   import { onMount } from 'svelte';
   import AvoidPicker from '../component/AvoidPicker.svelte';
-  import { mealConflicts } from '../helper/avoid.mjs';
+  import { mealConflicts, loadAvoid } from '../helper/avoid.mjs';
   import TopBar from '../component/TopBar.svelte';
   import { CALORIE_PRESETS, TARGET_STORAGE_KEY, clampCalorieTarget, computeTotals } from '../helper/planner.mjs';
   import { WEEKLY_KEY, SLOTS, createWeekly, deserializeWeekly, serializeWeekly, generateWeek, replaceMeal, toggleLock, toggleChecked, shoppingList } from '../helper/weekly.mjs';
@@ -34,6 +34,9 @@
     try { state = deserializeWeekly(localStorage.getItem(WEEKLY_KEY), localStorage.getItem(TARGET_STORAGE_KEY) || 1500); }
     catch { state = createWeekly(); }
     dishes = loadDishes(localStorage);
+    // The avoid picker is collapsed by default and only loads saved avoids when mounted,
+    // so load them here to keep generation, replacement and library filtering correct.
+    avoid = loadAvoid(localStorage);
     synced = loadSyncedTarget(localStorage);
     targetInput = String(state.target);
   });

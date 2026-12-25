@@ -244,6 +244,24 @@ body {
   flex-shrink: 0;
 }
 
+/* Narrow screens: wrap the nav onto extra rows so every route stays visible
+   instead of hiding later items in a scrollbar-less horizontal scroller. */
+@media (max-width: 859px) {
+  .nav-bar {
+    align-items: flex-start;
+  }
+  .nav-links {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    column-gap: 0.15rem;
+    row-gap: 0;
+  }
+  .nav-link {
+    min-height: 2.5rem;
+    padding: 0 0.6rem;
+  }
+}
+
 @media (min-width: 860px) {
   .nav-meta {
     display: inline-block;
