@@ -102,6 +102,14 @@
   }
   const slotIcon = { breakfast: "sunrise", lunch: "sun", dinner: "moon", snack: "apple" };
   let openMeal = "";
+  let openDay = -1;
+  function mealBrief(meal) {
+    if (!meal) return '未安排';
+    return meal.name.split(' / ')[0];
+  }
+  function dayBrief(day) {
+    return SLOTS.map(slot => mealBrief(day.meals[slot])).join(' · ');
+  }
 </script>
 
 <main class="workbench">
@@ -189,17 +197,17 @@
   {#if state.days.some(d => SLOTS.some(sl => d.meals[sl]))}
   <div class="week-grid">
     {#each state.days as day, i}
-      <section class="panel panel-tight day-card" aria-label={`第 ${i + 1} 天`}>
-        <div class="day-head">
-          <h3>第 {i + 1} 天</h3>
-          <span class="day-cap nums" class:is-over={totals[i].calories > state.target}>
-            {totals[i].calories} / {state.target} kcal
-          </span>
-        </div>
+      <section class="day-card" class:is-open={openDay === i} aria-label={`第 ${i + 1} 天`}>
+        <button type="button" class="day-summary" aria-expanded={openDay === i} on:click={() => { openDay = openDay === i ? -1 : i; openMeal = ''; }}>
+          <span class="day-index">第 {i + 1} 天</span>
+          <span class="day-brief">{dayBrief(day)}</span>
+          <span class="day-cap nums" class:is-over={totals[i].calories > state.target}>{totals[i].calories}</span>
+        </button>
 
         {#if day.error}<p class="day-err" role="alert">{day.error}</p>{/if}
         {#if totals[i].calories > state.target}<p class="day-err" role="alert">当日超过热量上限，建议换餐或调高上限。</p>{/if}
 
+        {#if openDay === i}
         <div class="day-meals">
           {#each SLOTS as slot}
             <div class="meal-row">
@@ -267,6 +275,7 @@
             </div>
           {/each}
         </div>
+        {/if}
 
       </section>
     {/each}
@@ -497,4 +506,32 @@
   .cfg-links { margin-top: 1.2rem !important; }
   .shop-fold { display: block; margin-top: 2.4rem; }
   .week-grid { margin-top: 1.6rem; }
+
+  .week-grid { display: flex; flex-direction: column; gap: 0; margin-top: 1.4rem; }
+  .day-card { padding: 0; }
+  .day-summary {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 4.2rem minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 0.7rem;
+    padding: 0.85rem 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .day-summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  .day-index { font-weight: 700; font-size: 0.95rem; }
+  .day-brief { min-width: 0; color: var(--ink-soft); font-size: 0.9rem; line-height: 1.4; }
+  .day-card.is-open .day-brief { color: var(--ink); }
+  .day-card.is-open .day-meals { padding: 0.15rem 0 0.9rem; }
+  @media (min-width: 760px) {
+    .week-grid { grid-template-columns: 1fr; }
+  }
+  @media (min-width: 1040px) {
+    .week-grid { grid-template-columns: 1fr; }
+  }
 </style>
