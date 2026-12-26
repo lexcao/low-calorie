@@ -40,7 +40,9 @@
   let hydrated = false;
 
   let activeSlot = "breakfast";
-  let activeCategory = "sancan";
+  let activeCategory = "all";
+  let pickerOpen = false;
+  let showSources = false;
   let searchQuery = "";
   let justAddedId = "";
   let justAddedTimer = null;
@@ -202,13 +204,16 @@
 
   $: budget = computeBudgetStatus(plan.entries, plan.calorieTarget);
   $: activeSlotLabel = (MEAL_SLOTS.find((s) => s.id === activeSlot) || MEAL_SLOTS[0]).label;
-  $: filteredFoods = (activeCategory === "mine" ? dishes : FOOD_LIBRARY).filter((item) => {
+  $: filteredFoods = (() => {
     const q = searchQuery.trim().toLowerCase();
-    if (q) {
-      return item.name.toLowerCase().includes(q) || item.portion.toLowerCase().includes(q);
-    }
-    return activeCategory === "mine" || item.category === activeCategory;
-  });
+    const match = (item) => item.name.toLowerCase().includes(q) || (item.portion || "").toLowerCase().includes(q);
+    // Searching looks across every source; otherwise the chosen source.
+    if (q) return [...FOOD_LIBRARY, ...dishes].filter(match);
+    if (activeCategory === "mine") return dishes;
+    if (activeCategory === "all") return FOOD_LIBRARY;
+    return FOOD_LIBRARY.filter((item) => item.category === activeCategory);
+  })();
+  $: sourceLabel = activeCategory === "all" ? "全部来源" : activeCategory === "mine" ? "我的菜品库" : (FOOD_CATEGORIES.find((c) => c.id === activeCategory) || {}).label;
   $: slotGroups = MEAL_SLOTS.map((slot) => {
     const items = plan.entries.filter((e) => e.slot === slot.id);
     return {
@@ -232,165 +237,160 @@
     </div>
   </div>
 
-  <!-- Top Full-Width Budget Ledger -->
-  <section class="panel budget-panel" aria-label="今日热量与营养预算">
-    <div class="budget-main">
-      <div class="budget-hero">
-        <span class="budget-tag">今日热量预算</span>
-        <p class="hero-status" class:is-over={budget.calories.isOver}>
-          {#if budget.calories.isOver}
-            超出 <strong class="nums">{budget.calories.overBy}</strong> <span class="unit">kcal</span>
-          {:else}
-            剩余 <strong class="nums">{budget.calories.remaining}</strong> <span class="unit">kcal</span>
-          {/if}
-        </p>
-        <div class="budget-ratio nums">
-          <span>已安排 {budget.calories.consumed} / {budget.calories.target} kcal</span>
-          <span class="pct-pill" class:is-over={budget.calories.isOver}>{budget.calories.rawPercent}%</span>
-        </div>
-        <div
-          class="progress-track progress-main"
-          role="progressbar"
-          aria-label="今日热量摄入进度"
-          aria-valuenow={budget.calories.consumed}
-          aria-valuemin="0"
-          aria-valuemax={budget.calories.target}
-        >
-          <div class="progress-fill" class:is-over={budget.calories.isOver} style="width: {budget.calories.barPercent}%"></div>
-        </div>
-      </div>
-
-      <p class="macro-line nums">
-        <span class:is-over={budget.protein.isOver}>蛋白质 {budget.protein.consumed}/{budget.protein.target}g</span>
-        <span class:is-over={budget.carbs.isOver}>碳水 {budget.carbs.consumed}/{budget.carbs.target}g</span>
-        <span class:is-over={budget.fat.isOver}>脂肪 {budget.fat.consumed}/{budget.fat.target}g</span>
-      </p>
+  <!-- One budget -->
+  <section class="budget-panel" aria-label="今日热量与营养预算">
+    <p class="hero-status" class:is-over={budget.calories.isOver}>
+      {#if budget.calories.isOver}
+        超出 <strong class="nums">{budget.calories.overBy}</strong> <span class="unit">kcal</span>
+      {:else}
+        剩余 <strong class="nums">{budget.calories.remaining}</strong> <span class="unit">kcal</span>
+      {/if}
+    </p>
+    <div
+      class="progress-track progress-main"
+      role="progressbar"
+      aria-label="今日热量摄入进度"
+      aria-valuenow={budget.calories.consumed}
+      aria-valuemin="0"
+      aria-valuemax={budget.calories.target}
+    >
+      <div class="progress-fill" class:is-over={budget.calories.isOver} style="width: {budget.calories.barPercent}%"></div>
     </div>
-
-    <details class="fold target-fold">
-    <summary class="fold-sum nums">目标 {plan.calorieTarget} kcal</summary>
-    <div class="target-bar">
-      <span class="target-label">每日目标</span>
-      <div class="preset-group" role="group" aria-label="热量目标档位">
-        {#each CALORIE_PRESETS as preset}
-          <button
-            type="button"
-            class="btn btn-sm nums"
-            class:is-active={plan.calorieTarget === preset}
-            on:click={() => handleSelectPreset(preset)}
-          >{preset}</button>
-        {/each}
-      </div>
-      <form class="target-custom" on:submit|preventDefault={handleApplyCustomTarget}>
-        <label class="sr-only" for="custom-target-input">自定义每日热量目标</label>
-        <input
-          id="custom-target-input"
-          class="field-input target-input nums"
-          type="number"
-          min="800"
-          max="4000"
-          step="50"
-          bind:value={customTargetInput}
-          on:blur={handleApplyCustomTarget}
-          aria-label="自定义热量目标"
-        />
-        <span class="target-unit">kcal</span>
-      </form>
-      <span class="target-source">
-        {#if synced !== null && plan.calorieTarget === synced}已同步计算器 · {/if}
-        <a href="/#/targets"><Icon name="calculator" size={15} />热量目标计算器</a>
-      </span>
-    </div>
-    </details>
+    <p class="macro-line nums">
+      <span>目标 {plan.calorieTarget}</span>
+      <span class:is-over={budget.protein.isOver}>蛋白 {budget.protein.consumed}/{budget.protein.target}g</span>
+      <span class:is-over={budget.carbs.isOver}>碳水 {budget.carbs.consumed}/{budget.carbs.target}g</span>
+      <span class:is-over={budget.fat.isOver}>脂肪 {budget.fat.consumed}/{budget.fat.target}g</span>
+    </p>
   </section>
 
-  <!-- 2-Column Split Workbench: Picker + Today's 4 Meals -->
-  <div class="plan-grid">
-    <!-- Left: Quick Food Picker -->
-    <section class="panel picker-panel" aria-label="快速加入食物">
-      <div class="picker-top">
-        <div class="seg-tabs" role="tablist" aria-label="选择餐次">
-          {#each slotGroups as group}
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeSlot === group.id}
-              class="seg-tab"
-              class:is-active={activeSlot === group.id}
-              on:click={() => { activeSlot = group.id; }}
-            >
-              <Icon name={slotIcon[group.id]} size={16} />{group.label}{#if group.items.length > 0}<span class="tab-cnt nums"> {group.items.length}</span>{/if}
-            </button>
-          {/each}
-        </div>
+  <!-- The day's menu -->
+  <section class="menu-panel" aria-label="今日三餐明细">
+    <h3 class="menu-title">今日餐单</h3>
+    {#if plan.entries.length === 0}
+      <p class="slot-empty">还没有安排。</p>
+    {:else}
+      <div class="slots-list">
+        {#each slotGroups.filter((g) => g.items.length > 0) as group (group.id)}
+          <article class="slot-block" class:is-active={pickerOpen && activeSlot === group.id}>
+            <header class="slot-head">
+              <div class="slot-title-wrap">
+                <h4 class="slot-name">
+                  <button
+                    type="button"
+                    class="slot-pick"
+                    aria-label={"往" + group.label + "添加食物"}
+                    on:click={() => { activeSlot = group.id; pickerOpen = true; }}
+                  ><Icon name={slotIcon[group.id]} size={16} />{group.label}</button>
+                </h4>
+                <span class="slot-kcal nums">{group.totals.calories} kcal</span>
+              </div>
+            </header>
+            <ul class="entry-list">
+              {#each group.items as entry (entry.id)}
+                <li class="entry-row" class:is-open={openEntry === entry.id}>
+                  <button
+                    type="button"
+                    class="entry-main entry-trigger"
+                    aria-expanded={openEntry === entry.id}
+                    aria-label={(openEntry === entry.id ? "收起" : "调整") + entry.name}
+                    on:click={() => { openEntry = openEntry === entry.id ? "" : entry.id; }}
+                  >
+                    <span class="entry-name-line">
+                      <strong>{entry.name}</strong>
+                      {#if entry.servings !== 1}<span class="entry-portion nums">×{entry.servings}</span>{/if}
+                    </span>
+                    <span class="entry-kcal nums">{Math.round(entry.calories * entry.servings)} kcal</span>
+                  </button>
+                  {#if openEntry === entry.id}
+                    <div class="entry-controls">
+                      <span class="entry-sub nums">蛋 {(Math.round(entry.protein * entry.servings * 10) / 10)}g · 碳 {(Math.round(entry.carbs * entry.servings * 10) / 10)}g · 脂 {(Math.round(entry.fat * entry.servings * 10) / 10)}g</span>
+                      <div class="stepper" role="group" aria-label={entry.name + "份数"}>
+                        <button type="button" class="step-btn" aria-label="减少0.5份" on:click={() => handleStepServing(entry.id, -0.5)}>−</button>
+                        <span class="step-val nums">{entry.servings}份</span>
+                        <button type="button" class="step-btn" aria-label="增加0.5份" on:click={() => handleStepServing(entry.id, 0.5)}>＋</button>
+                      </div>
+                      <button type="button" class="remove-btn" aria-label={"删除" + entry.name} on:click={() => handleRemoveEntry(entry.id)}><Icon name="x" size={15} /></button>
+                    </div>
+                  {/if}
+                </li>
+              {/each}
+            </ul>
+          </article>
+        {/each}
+      </div>
+    {/if}
+  </section>
+
+  <!-- One way to add food -->
+  <details class="fold add-fold" bind:open={pickerOpen}>
+    <summary class="fold-sum add-sum">添加食物</summary>
+    <section class="picker-panel" aria-label="快速加入食物">
+      <div class="add-meta">
+        <label class="quiet-select">
+          <span>加入</span>
+          <select bind:value={activeSlot} aria-label="加入哪一餐">
+            {#each MEAL_SLOTS as slot}<option value={slot.id}>{slot.label}</option>{/each}
+          </select>
+        </label>
+        <span class="added-note nums" aria-live="polite">{justAddedId ? "已加入" + activeSlotLabel : ""}</span>
       </div>
 
-
-      <div class="filter-bar">
-        <div class="cat-tabs" role="tablist" aria-label="食物分类">
-          {#each [...FOOD_CATEGORIES, { id: "mine", label: "我的菜品库" }] as cat}
+      <div class="search-line">
+        <label class="sr-only" for="food-search">搜索食材、外食或菜品</label>
+        <input
+          id="food-search"
+          type="search"
+          class="field-input search-input"
+          placeholder="搜索食材、外食或菜品"
+          bind:value={searchQuery}
+        />
+        <button type="button" class="source-toggle" aria-expanded={showSources} on:click={() => { showSources = !showSources; }}>{sourceLabel}</button>
+      </div>
+      {#if showSources}
+        <div class="source-list" role="group" aria-label="食物来源">
+          {#each [{ id: "all", label: "全部来源" }, ...FOOD_CATEGORIES, { id: "mine", label: "我的菜品库" }] as cat}
             <button
               type="button"
-              role="tab"
-              aria-selected={!searchQuery.trim() && activeCategory === cat.id}
-              class="cat-btn"
-              class:is-active={!searchQuery.trim() && activeCategory === cat.id}
-              on:click={() => { activeCategory = cat.id; searchQuery = ""; }}
+              class="source-opt"
+              class:is-active={activeCategory === cat.id}
+              aria-pressed={activeCategory === cat.id}
+              on:click={() => { activeCategory = cat.id; searchQuery = ""; showSources = false; }}
             >{cat.label}</button>
           {/each}
         </div>
-        <div class="search-wrap">
-          <label class="sr-only" for="food-search">筛选食材或菜名</label>
-          <input
-            id="food-search"
-            type="search"
-            class="field-input search-input"
-            placeholder="搜食材或外食..."
-            bind:value={searchQuery}
-          />
-        </div>
-      </div>
+      {/if}
 
-
-      {#if activeCategory === "mine" && !availableDishes(dishes, avoid).length}
+      {#if activeCategory === "mine" && !searchQuery.trim() && !availableDishes(dishes, avoid).length}
         <p class="empty-msg">{drawDish(dishes, avoid).error} <a href="/#/library">前往菜品库</a></p>
       {/if}
 
-      {#if filteredFoods.length === 0 && !(activeCategory === "mine" && !dishes.length)}
-        <p class="empty-msg">没找到「{searchQuery}」，可在列表下方「自定义食物」直接记录。</p>
-      {:else if filteredFoods.length > 0}
+      {#if filteredFoods.length === 0}
+        {#if searchQuery.trim()}
+          <p class="empty-msg">没找到「{searchQuery}」。</p>
+        {/if}
+      {:else}
         <div class="food-list">
-          {#each (showAllFoods || searchQuery.trim() ? filteredFoods : filteredFoods.slice(0, 6)) as food (food.id)}
-            <div class="food-row">
-              <div class="food-info">
-                <div class="food-title">
-                  <strong>{food.name}</strong>
-                  <span class="food-portion">{food.portion}</span>
-                  {#if food.source === "dish" && dishConflicts(food, avoid).length}
-                    <span class="conflict-tag">含忌口：{dishConflicts(food, avoid).join("、")}</span>
-                  {/if}
-                </div>
-                <span class="food-kcal nums">{food.calories} kcal</span>
-              </div>
-              <button
-                type="button"
-                class="add-btn"
-                class:is-added={justAddedId === food.id}
-                disabled={food.source === "dish" && dishConflicts(food, avoid).length > 0}
-                aria-label={`将${food.name}加入${activeSlotLabel}`}
-                on:click={() => handleQuickAdd(food)}
-              ><Icon name={justAddedId === food.id ? "check" : "plus"} size={16} /></button>
-            </div>
+          {#each filteredFoods as food (food.id)}
+            <button
+              type="button"
+              class="food-row food-pick"
+              class:is-added={justAddedId === food.id}
+              disabled={food.source === "dish" && dishConflicts(food, avoid).length > 0}
+              aria-label={"将" + food.name + "加入" + activeSlotLabel}
+              on:click={() => handleQuickAdd(food)}
+            >
+              <span class="food-title">
+                <strong>{food.name}</strong>
+                <span class="food-portion">{food.portion}</span>
+                {#if food.source === "dish" && dishConflicts(food, avoid).length > 0}
+                  <span class="conflict-tag">含忌口：{dishConflicts(food, avoid).join("、")}</span>
+                {/if}
+              </span>
+              <span class="food-kcal nums">{justAddedId === food.id ? "已加入" : food.calories + " kcal"}</span>
+            </button>
           {/each}
         </div>
-      {/if}
-
-      {#if !searchQuery.trim() && filteredFoods.length > 6}
-        <p class="picker-more">
-          <button type="button" class="btn btn-ghost btn-sm" aria-expanded={showAllFoods} on:click={() => { showAllFoods = !showAllFoods; }}>
-            {showAllFoods ? "收起" : `显示全部 ${filteredFoods.length} 项`}
-          </button>
-        </p>
       {/if}
 
       {#if showCustomForm}
@@ -435,98 +435,75 @@
             <button type="button" class="btn btn-ghost btn-sm" on:click={() => { showCustomForm = false; customError = ""; }}>取消</button>
           </div>
         </form>
+      {:else}
+        <p class="picker-more">
+          <button type="button" class="quiet-link" on:click={toggleCustomForm}>自定义食物</button>
+        </p>
       {/if}
-
-      <p class="picker-more">
-        <button type="button" class="btn btn-ghost btn-sm" on:click={toggleCustomForm}>
-          <Icon name={showCustomForm ? "chevron-up" : "plus"} size={15} />{showCustomForm ? "收起自定义" : "自定义食物"}
-        </button>
-      </p>
     </section>
+  </details>
 
-    <!-- Right: Today's meals, only the ones with food -->
-    <div class="slots-col">
-      <section class="panel" aria-label="今日三餐明细">
-        <div class="panel-head">
-          <h3>今日餐单</h3>
-        </div>
-
-        {#if plan.entries.length === 0}
-          <p class="slot-empty">还没有安排。从左侧选食物，加入{activeSlotLabel}。</p>
-        {:else}
-        <div class="slots-list">
-          {#each slotGroups.filter((g) => g.items.length > 0) as group (group.id)}
-            <article class="slot-block" class:is-active={activeSlot === group.id}>
-              <header class="slot-head">
-                <div class="slot-title-wrap">
-                  <h4 class="slot-name"><Icon name={slotIcon[group.id]} size={16} />{group.label}</h4>
-                  <span class="slot-kcal nums">{group.totals.calories} kcal</span>
-                </div>
-              </header>
-              <ul class="entry-list">
-                {#each group.items as entry (entry.id)}
-                  <li class="entry-row" class:is-open={openEntry === entry.id}>
-                    <button
-                      type="button"
-                      class="entry-main entry-trigger"
-                      aria-expanded={openEntry === entry.id}
-                      aria-label={`${openEntry === entry.id ? "收起" : "调整"}${entry.name}`}
-                      on:click={() => { openEntry = openEntry === entry.id ? "" : entry.id; }}
-                    >
-                      <span class="entry-name-line">
-                        <strong>{entry.name}</strong>
-                        {#if entry.servings !== 1}<span class="entry-portion nums">×{entry.servings}</span>{/if}
-                      </span>
-                      <span class="entry-kcal nums">{Math.round(entry.calories * entry.servings)} kcal</span>
-                    </button>
-                    {#if openEntry === entry.id}
-                      <div class="entry-controls">
-                        <span class="entry-sub nums">蛋 {(Math.round(entry.protein * entry.servings * 10) / 10)}g · 碳 {(Math.round(entry.carbs * entry.servings * 10) / 10)}g · 脂 {(Math.round(entry.fat * entry.servings * 10) / 10)}g</span>
-                        <div class="stepper" role="group" aria-label={`${entry.name}份数`}>
-                          <button type="button" class="step-btn" aria-label="减少0.5份" on:click={() => handleStepServing(entry.id, -0.5)}>−</button>
-                          <span class="step-val nums">{entry.servings}份</span>
-                          <button type="button" class="step-btn" aria-label="增加0.5份" on:click={() => handleStepServing(entry.id, 0.5)}>＋</button>
-                        </div>
-                        <button type="button" class="remove-btn" aria-label={`删除${entry.name}`} on:click={() => handleRemoveEntry(entry.id)}><Icon name="x" size={15} /></button>
-                      </div>
-                    {/if}
-                  </li>
-                {/each}
-              </ul>
-            </article>
+  <details class="fold plan-more">
+    <summary class="fold-sum">更多</summary>
+    <details class="fold target-fold">
+      <summary class="fold-sum nums">目标 {plan.calorieTarget} kcal</summary>
+      <div class="target-bar">
+        <span class="target-label">每日目标</span>
+        <div class="preset-group" role="group" aria-label="热量目标档位">
+          {#each CALORIE_PRESETS as preset}
+            <button
+              type="button"
+              class="btn btn-sm nums"
+              class:is-active={plan.calorieTarget === preset}
+              on:click={() => handleSelectPreset(preset)}
+            >{preset}</button>
           {/each}
         </div>
-        {/if}
-      </section>
-
-      <details class="fold plan-more">
-        <summary class="fold-sum">更多</summary>
-        <div class="slot-foot-acts plan-secondary">
-          <button type="button" class="btn btn-ghost btn-sm" on:click={() => { showSummary = true; copied = false; }}><Icon name="copy" size={15} />生成小结</button>
-          <button
-            type="button"
-            class="btn btn-sm"
-            class:clear-confirm={confirmClear}
-            class:btn-ghost={!confirmClear}
-            disabled={plan.entries.length === 0}
-            on:click={handleClearToday}
-          >{confirmClear ? "确认清空？" : "清空今日"}</button>
-        </div>
-        <div class="avoid-panel">
-          <button type="button" class="avoid-toggle" on:click={() => showAvoid = !showAvoid} aria-expanded={showAvoid}>
-            <span class="avoid-title"><Icon name="ban" size={16} /><strong>忌口设置</strong>{avoid.length ? `（已避开 ${avoid.length} 项）` : '（未设置）'}</span>
-            <span class="avoid-state">{showAvoid ? '收起' : '展开'}<Icon name={showAvoid ? "chevron-up" : "chevron-down"} size={15} /></span>
-          </button>
-          {#if showAvoid}
-            <div class="avoid-inner">
-              <AvoidPicker bind:avoid />
-            </div>
-          {/if}
-        </div>
-        <p class="plan-footnote">记录仅存当前浏览器本地；热量与营养素按常见分量估算，仅供日常搭配参考。</p>
-      </details>
+        <form class="target-custom" on:submit|preventDefault={handleApplyCustomTarget}>
+          <label class="sr-only" for="custom-target-input">自定义每日热量目标</label>
+          <input
+            id="custom-target-input"
+            class="field-input target-input nums"
+            type="number"
+            min="800"
+            max="4000"
+            step="50"
+            bind:value={customTargetInput}
+            on:blur={handleApplyCustomTarget}
+            aria-label="自定义热量目标"
+          />
+          <span class="target-unit">kcal</span>
+        </form>
+        <span class="target-source">
+          {#if synced !== null && plan.calorieTarget === synced}已同步计算器 · {/if}
+          <a href="/#/targets"><Icon name="calculator" size={15} />热量目标计算器</a>
+        </span>
+      </div>
+    </details>
+    <div class="slot-foot-acts plan-secondary">
+      <button type="button" class="btn btn-ghost btn-sm" on:click={() => { showSummary = true; copied = false; }}><Icon name="copy" size={15} />生成小结</button>
+      <button
+        type="button"
+        class="btn btn-sm"
+        class:clear-confirm={confirmClear}
+        class:btn-ghost={!confirmClear}
+        disabled={plan.entries.length === 0}
+        on:click={handleClearToday}
+      >{confirmClear ? "确认清空？" : "清空今日"}</button>
     </div>
-  </div>
+    <div class="avoid-panel">
+      <button type="button" class="avoid-toggle" on:click={() => showAvoid = !showAvoid} aria-expanded={showAvoid}>
+        <span class="avoid-title"><Icon name="ban" size={16} /><strong>忌口设置</strong>{avoid.length ? "（已避开 " + avoid.length + " 项）" : '（未设置）'}</span>
+        <span class="avoid-state">{showAvoid ? '收起' : '展开'}<Icon name={showAvoid ? "chevron-up" : "chevron-down"} size={15} /></span>
+      </button>
+      {#if showAvoid}
+        <div class="avoid-inner">
+          <AvoidPicker bind:avoid />
+        </div>
+      {/if}
+    </div>
+    <p class="plan-footnote">记录仅存当前浏览器本地；热量与营养素按常见分量估算，仅供日常搭配参考。</p>
+  </details>
 </main>
 
 {#if showSummary}
@@ -911,4 +888,36 @@
   .plan-more .avoid-panel { margin-top: 0.6rem; }
   .plan-more .plan-footnote { margin-top: 0.9rem; }
   .slot-empty { margin: 0; color: var(--ink-muted); font-size: 0.9rem; }
+
+  /* r6: one budget, the menu, one way to add */
+  .budget-panel { margin-top: 0.4rem; }
+  .budget-panel .progress-main { margin-top: 0.7rem; max-width: 28rem; }
+  .budget-panel .macro-line { margin-top: 0.55rem; gap: 0.3rem 0.9rem; font-size: 0.8rem; }
+  .menu-panel { margin-top: 2.2rem; }
+  .menu-title { margin: 0 0 0.4rem; font-size: 1.05rem; }
+  .slot-pick { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+  .slot-block.is-active .slot-pick { text-decoration: underline; text-underline-offset: 4px; }
+  .add-fold { margin-top: 1.4rem; }
+  .add-fold > summary { color: var(--ink); font-weight: 700; }
+  .picker-panel { margin-top: 0.4rem; max-width: 34rem; }
+  .add-meta { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+  .quiet-select { display: inline-flex; align-items: baseline; gap: 0.4rem; color: var(--ink-muted); font-size: 0.9rem; }
+  .quiet-select select { appearance: none; -webkit-appearance: none; border: 0; background-color: transparent; color: var(--ink); font: inherit; font-weight: 700; padding: 0.2rem 0.9rem 0.2rem 0; cursor: pointer; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: calc(100% - 8px) 55%, calc(100% - 3px) 55%; background-size: 5px 5px; background-repeat: no-repeat; }
+  .added-note { font-size: 0.82rem; color: var(--accent-ink); }
+  .search-line { display: flex; align-items: center; gap: 0.9rem; margin-top: 0.5rem; }
+  .search-line .search-input { flex: 1 1 auto; min-width: 0; }
+  .source-toggle { flex: none; border: 0; background: transparent; padding: 0.3rem 0; color: var(--ink-muted); font: inherit; font-size: 0.86rem; cursor: pointer; }
+  .source-toggle:hover, .source-toggle[aria-expanded="true"] { color: var(--ink); }
+  .source-list { display: flex; flex-wrap: wrap; gap: 0.2rem 1.1rem; margin-top: 0.4rem; animation: fold-in 180ms var(--ease); }
+  .source-opt { border: 0; background: transparent; padding: 0.3rem 0; color: var(--ink-muted); font: inherit; font-size: 0.86rem; cursor: pointer; }
+  .source-opt.is-active { color: var(--ink); font-weight: 700; }
+  .food-list { margin-top: 0.4rem; max-height: 24rem; overflow-y: auto; }
+  .food-pick { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; width: 100%; border: 0 !important; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .food-pick:disabled { cursor: not-allowed; opacity: 0.55; }
+  .food-pick:hover:not(:disabled) .food-title strong { text-decoration: underline; text-underline-offset: 3px; }
+  .food-pick.is-added .food-kcal { color: var(--accent-ink); }
+  .food-pick .food-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.2rem 0.5rem; }
+  .quiet-link { border: 0; background: transparent; padding: 0.4rem 0; color: var(--ink-muted); font: inherit; font-size: 0.86rem; cursor: pointer; }
+  .quiet-link:hover { color: var(--ink); }
+  .plan-more .target-fold { margin: 0.2rem 0 0.4rem; }
 </style>

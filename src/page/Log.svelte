@@ -133,24 +133,13 @@
     <div>
       <h2 class="page-title">饮食打卡与趋势复盘</h2>
     </div>
-    <div class="date-strip" role="group" aria-label="选择日期">
-      {#each days7 as d}
-        <button
-          type="button"
-          class="date-btn nums"
-          class:is-active={selected === d}
-          aria-pressed={selected === d}
-          on:click={() => pick(d)}
-        >{d === todayKey ? '今天' : fmtDay(d)}</button>
-      {/each}
-    </div>
   </div>
 
   <div class="log-grid">
     <!-- Left Column: Daily Gap Ledger + Entries -->
     <section class="panel" aria-labelledby="day-title">
       <div class="panel-head">
-        <h3 id="day-title" class="with-ico"><Icon name="calendar" size={17} />{selected === todayKey ? '今天' : selected} · {weekdayLabel(selected)}</h3>
+        <h3 id="day-title" class="with-ico"><Icon name="calendar" size={17} />{selected === todayKey ? '今天' : selected} · {weekdayLabel(selected)}{#if selected !== todayKey}<button type="button" class="day-back" on:click={() => pick(todayKey)}>回到今天</button>{/if}</h3>
         {#if target.hasTarget}
           <span class="target-meta nums">目标 {target.calories} kcal · 蛋白 {target.protein}g（{target.source}）</span>
         {/if}
@@ -167,14 +156,9 @@
             <div class="meter"><span class="meter-cal" class:is-over={gap.calories.over} style="width:{calPct}%"></span></div>
           </div>
 
-          <div class="gap-box" class:is-short={!gap.protein.met}>
-            <div class="gap-top">
-              <span class="gap-label">蛋白质</span>
-              <span class="gap-ratio nums">实际 {totals.protein} / 目标 {gap.protein.target} g</span>
-            </div>
-            <strong class="gap-num nums" class:short={!gap.protein.met} data-testid="pro-gap">{gap.protein.text}</strong>
-            <div class="meter"><span class="meter-pro" class:is-met={gap.protein.met} style="width:{proPct}%"></span></div>
-          </div>
+          <p class="protein-line nums" class:short={!gap.protein.met}>
+            蛋白质<span data-testid="pro-gap">{gap.protein.text}</span><span class="protein-ratio">实际 {totals.protein} / 目标 {gap.protein.target} g</span>
+          </p>
         {:else}
           <div class="no-target" data-testid="no-target">
             <p class="no-target-sum nums">已记录 {totals.calories} kcal · 蛋白质 {totals.protein} g</p>
@@ -186,23 +170,18 @@
       {#if selected === todayKey}
         <div class="oneclick">
           <button type="button" class="btn btn-accent" on:click={oneClick}><Icon name="clipboard" size={17} />从今日搭配一键打卡</button>
-          <span class="oneclick-note">
-            {plan.entries.length ? `今日搭配 ${plan.entries.length} 项（${planPending} 项未打卡）` : '今日搭配为空'} ·
-            <a href="/#/plan">查看今日搭配</a>
-          </span>
         </div>
       {/if}
 
       <p class="feedback" class:has-msg={!!message} aria-live="polite">{message}</p>
       {#if error}<p class="banner banner-warn" role="alert" style="margin-top: 0.65rem;">{error}</p>{/if}
 
-      <div class="entries-head">
-        <h4 class="with-ico"><Icon name="utensils" size={16} />已记录明细</h4>
-        <span class="nums entries-sum">{entries.length} 条 · {totals.calories} kcal · 蛋白 {totals.protein}g</span>
-      </div>
+      {#if entries.length}
+        <h4 class="entries-title">已记录</h4>
+      {/if}
 
       {#if !entries.length}
-        <p class="empty-entries">这一天还没有打卡记录。可一键导入今日搭配，或在右侧手动记录。</p>
+
       {/if}
 
       <ul class="entries" data-testid="entries">
@@ -233,7 +212,7 @@
 
     <!-- Right Column: Quick Manual Add, folded until asked -->
     <details class="fold add-fold" bind:open={showAdd}>
-    <summary class="fold-sum"><Icon name="plus" size={15} />添加食物{selected === todayKey ? '' : '（' + fmtDay(selected) + '）'}</summary>
+    <summary class="fold-sum">添加食物{selected === todayKey ? '' : '（' + fmtDay(selected) + '）'}</summary>
     <section class="panel" aria-labelledby="add-title">
       <div class="panel-head">
         <h3 id="add-title" class="sr-only">手动添加</h3>
@@ -854,4 +833,14 @@
   .food-pick :global(.ico) { color: var(--ink-muted); align-self: center; }
   .food-pick:hover strong { text-decoration: underline; text-underline-offset: 4px; }
   .food-pick:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  /* r6 */
+  .gaps { display: block; }
+  .gap-box { padding: 0; border: 0 !important; background: transparent; }
+  .protein-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.2rem 0.6rem; margin: 0.9rem 0 0; font-size: 0.9rem; color: var(--ink-soft); }
+  .protein-line.short span[data-testid="pro-gap"] { color: var(--indigo); font-weight: 700; }
+  .protein-ratio { color: var(--ink-muted); font-size: 0.82rem; }
+  .entries-title { margin: 1.8rem 0 0.3rem; font-size: 1rem; }
+  .log-grid { grid-template-columns: 1fr !important; }
+  .day-back { margin-left: 0.6rem; border: 0; background: transparent; padding: 0; color: var(--ink-muted); font: inherit; font-size: 0.82rem; font-weight: 400; cursor: pointer; }
 </style>
