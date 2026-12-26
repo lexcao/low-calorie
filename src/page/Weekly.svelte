@@ -101,6 +101,7 @@
     setTimeout(() => copied = false, 2000);
   }
   const slotIcon = { breakfast: "sunrise", lunch: "sun", dinner: "moon", snack: "apple" };
+  let openMeal = "";
 </script>
 
 <main class="workbench">
@@ -220,33 +221,46 @@
               <div class="meal-foot">
                 {#if day.meals[slot]}
                   <span class="nums meal-kcal">{day.meals[slot].calories} kcal</span>
-                  <div class="meal-acts">
+                {/if}
+                {#if day.meals[slot] || availableDishes(dishes, avoid).length > 0}
+                  <button
+                    type="button"
+                    class="meal-adjust"
+                    aria-expanded={openMeal === (i + '-' + slot)}
+                    aria-label={(openMeal === (i + '-' + slot) ? '收起' : '调整') + '第 ' + (i + 1) + ' 天' + labels[slot]}
+                    on:click={() => openMeal = openMeal === (i + '-' + slot) ? '' : (i + '-' + slot)}
+                  >{openMeal === (i + '-' + slot) ? '收起' : '调整'}</button>
+                {/if}
+              </div>
+              {#if openMeal === (i + '-' + slot)}
+                <div class="meal-tools">
+                  {#if day.meals[slot]}
                     <button
                       type="button"
                       class="mini-btn"
                       class:is-locked={day.meals[slot].locked}
                       aria-pressed={!!day.meals[slot].locked}
-                      aria-label={`${labels[slot]}${day.meals[slot].locked ? '，已锁定' : '，未锁定'}`}
+                      aria-label={labels[slot] + (day.meals[slot].locked ? '，已锁定' : '，未锁定')}
                       on:click={() => save(toggleLock(state, i, slot))}
                     ><Icon name={day.meals[slot].locked ? 'lock' : 'unlock'} size={13} />{day.meals[slot].locked ? '解锁' : '锁定'}</button>
                     <button type="button" class="mini-btn" disabled={day.meals[slot].locked} on:click={() => changeMeal(i, slot)}><Icon name="refresh" size={13} />换一餐</button>
-                  </div>
-                {/if}
-                {#if availableDishes(dishes, avoid).length > 0}
-                  <select
-                    class="dish-select"
-                    aria-label={`第 ${i + 1} 天${labels[slot]}从菜品库选`}
-                    value=""
-                    disabled={!!day.meals[slot]?.locked}
-                    on:change={(e) => chooseDish(i, slot, e.currentTarget.value)}
-                  >
-                    <option value="">换菜品库…</option>
-                    {#each availableDishes(dishes, avoid) as dish}
-                      <option value={dish.id}>{dish.name} · {dish.calories} kcal</option>
-                    {/each}
-                  </select>
-                {/if}
-              </div>
+                  {/if}
+                  {#if availableDishes(dishes, avoid).length > 0}
+                    <select
+                      class="dish-select"
+                      aria-label={'第 ' + (i + 1) + ' 天' + labels[slot] + '从菜品库选'}
+                      value=""
+                      disabled={!!day.meals[slot]?.locked}
+                      on:change={(e) => chooseDish(i, slot, e.currentTarget.value)}
+                    >
+                      <option value="">换菜品库…</option>
+                      {#each availableDishes(dishes, avoid) as dish}
+                        <option value={dish.id}>{dish.name} · {dish.calories} kcal</option>
+                      {/each}
+                    </select>
+                  {/if}
+                </div>
+              {/if}
             </div>
           {/each}
         </div>
@@ -468,4 +482,7 @@
   .dish-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .mini-btn:hover:not(:disabled) { color: var(--ink); }
   .mini-btn.is-locked { color: var(--accent-ink); background: transparent; font-weight: 700; }
+  .meal-adjust { margin-left: auto; min-height: 32px; padding: 0 0.2rem; border: 0; background: transparent; color: var(--ink-muted); font: inherit; font-size: 0.76rem; cursor: pointer; }
+  .meal-adjust:hover, .meal-adjust[aria-expanded="true"] { color: var(--ink); }
+  .meal-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.9rem; padding: 0.1rem 0 0.2rem 3.1rem; }
 </style>

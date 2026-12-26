@@ -389,6 +389,8 @@
       </div>
     </div>
 
+    <details class="table-more">
+      <summary>按日期查看明细表</summary>
     <div class="table-wrap">
       <table class="ledger-table nums">
         <thead>
@@ -406,6 +408,7 @@
         </tbody>
       </table>
     </div>
+    </details>
 
     <p class="rule-foot" data-testid="rule">{RULE_TEXT} 过去日期若曾保存当日预算则沿用当日预算，否则沿用当前目标。</p>
   </section>
@@ -818,4 +821,9 @@
 
 
   .delete-confirm { color: var(--stamp); }
+  .table-more { margin-top: 1rem; }
+  .table-more > summary { display: inline-flex; align-items: center; min-height: 2.25rem; color: var(--ink-soft); font-size: 0.86rem; cursor: pointer; list-style: none; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 5px; }
+  .table-more > summary::-webkit-details-marker { display: none; }
+  .table-more > summary:hover { color: var(--ink); }
+  .table-more .table-wrap { margin-top: 0.4rem; }
 </style>

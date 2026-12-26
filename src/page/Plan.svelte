@@ -353,10 +353,71 @@
             </button>
           {/each}
         </div>
-        <button type="button" class="btn btn-ghost btn-sm" on:click={toggleCustomForm}>
-          <Icon name={showCustomForm ? "chevron-up" : "plus"} size={15} />{showCustomForm ? "收起自定义" : "自定义食物"}
-        </button>
       </div>
+
+
+      <div class="filter-bar">
+        <div class="cat-tabs" role="tablist" aria-label="食物分类">
+          {#each [...FOOD_CATEGORIES, { id: "mine", label: "我的菜品库" }] as cat}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!searchQuery.trim() && activeCategory === cat.id}
+              class="cat-btn"
+              class:is-active={!searchQuery.trim() && activeCategory === cat.id}
+              on:click={() => { activeCategory = cat.id; searchQuery = ""; }}
+            ><Icon name={catIcon[cat.id] || "book"} size={15} />{cat.label}</button>
+          {/each}
+        </div>
+        <div class="search-wrap">
+          <label class="sr-only" for="food-search">筛选食材或菜名</label>
+          <input
+            id="food-search"
+            type="search"
+            class="field-input search-input"
+            placeholder="搜食材或外食..."
+            bind:value={searchQuery}
+          />
+        </div>
+      </div>
+
+      <p class="picker-hint">点右侧「＋」加入<strong>{activeSlotLabel}</strong>（热量按常见份量估算）</p>
+
+      {#if activeCategory === "mine" && !availableDishes(dishes, avoid).length}
+        <p class="empty-msg">{drawDish(dishes, avoid).error} <a href="/#/library">前往菜品库</a></p>
+      {/if}
+
+      {#if filteredFoods.length === 0 && !(activeCategory === "mine" && !dishes.length)}
+        <p class="empty-msg">没找到「{searchQuery}」，可在列表下方「自定义食物」直接记录。</p>
+      {:else if filteredFoods.length > 0}
+        <div class="food-list">
+          {#each filteredFoods as food (food.id)}
+            <div class="food-row">
+              <div class="food-info">
+                <div class="food-title">
+                  <strong>{food.name}</strong>
+                  <span class="food-portion">{food.portion}</span>
+                  {#if food.source === "dish" && dishConflicts(food, avoid).length}
+                    <span class="conflict-tag">含忌口：{dishConflicts(food, avoid).join("、")}</span>
+                  {/if}
+                </div>
+                <div class="food-macros nums">
+                  <strong>{food.calories} kcal</strong>
+                  <span>· 蛋 {food.protein}g · 碳 {food.carbs}g · 脂 {food.fat}g</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                class="add-btn"
+                class:is-added={justAddedId === food.id}
+                disabled={food.source === "dish" && dishConflicts(food, avoid).length > 0}
+                aria-label={`将${food.name}加入${activeSlotLabel}`}
+                on:click={() => handleQuickAdd(food)}
+              ><Icon name={justAddedId === food.id ? "check" : "plus"} size={16} /></button>
+            </div>
+          {/each}
+        </div>
+      {/if}
 
       {#if showCustomForm}
         <form class="custom-form" on:submit|preventDefault={handleCustomSubmit}>
@@ -402,68 +463,11 @@
         </form>
       {/if}
 
-      <div class="filter-bar">
-        <div class="cat-tabs" role="tablist" aria-label="食物分类">
-          {#each [...FOOD_CATEGORIES, { id: "mine", label: "我的菜品库" }] as cat}
-            <button
-              type="button"
-              role="tab"
-              aria-selected={!searchQuery.trim() && activeCategory === cat.id}
-              class="cat-btn"
-              class:is-active={!searchQuery.trim() && activeCategory === cat.id}
-              on:click={() => { activeCategory = cat.id; searchQuery = ""; }}
-            ><Icon name={catIcon[cat.id] || "book"} size={15} />{cat.label}</button>
-          {/each}
-        </div>
-        <div class="search-wrap">
-          <label class="sr-only" for="food-search">筛选食材或菜名</label>
-          <input
-            id="food-search"
-            type="search"
-            class="field-input search-input"
-            placeholder="搜食材或外食..."
-            bind:value={searchQuery}
-          />
-        </div>
-      </div>
-
-      <p class="picker-hint">点右侧「＋」加入<strong>{activeSlotLabel}</strong>（热量按常见份量估算）</p>
-
-      {#if activeCategory === "mine" && !availableDishes(dishes, avoid).length}
-        <p class="empty-msg">{drawDish(dishes, avoid).error} <a href="/#/library">前往菜品库</a></p>
-      {/if}
-
-      {#if filteredFoods.length === 0 && !(activeCategory === "mine" && !dishes.length)}
-        <p class="empty-msg">没找到「{searchQuery}」，可点右上角「＋ 自定义食物」直接记录。</p>
-      {:else if filteredFoods.length > 0}
-        <div class="food-list">
-          {#each filteredFoods as food (food.id)}
-            <div class="food-row">
-              <div class="food-info">
-                <div class="food-title">
-                  <strong>{food.name}</strong>
-                  <span class="food-portion">{food.portion}</span>
-                  {#if food.source === "dish" && dishConflicts(food, avoid).length}
-                    <span class="conflict-tag">含忌口：{dishConflicts(food, avoid).join("、")}</span>
-                  {/if}
-                </div>
-                <div class="food-macros nums">
-                  <strong>{food.calories} kcal</strong>
-                  <span>· 蛋 {food.protein}g · 碳 {food.carbs}g · 脂 {food.fat}g</span>
-                </div>
-              </div>
-              <button
-                type="button"
-                class="add-btn"
-                class:is-added={justAddedId === food.id}
-                disabled={food.source === "dish" && dishConflicts(food, avoid).length > 0}
-                aria-label={`将${food.name}加入${activeSlotLabel}`}
-                on:click={() => handleQuickAdd(food)}
-              ><Icon name={justAddedId === food.id ? "check" : "plus"} size={16} /></button>
-            </div>
-          {/each}
-        </div>
-      {/if}
+      <p class="picker-more">
+        <button type="button" class="btn btn-ghost btn-sm" on:click={toggleCustomForm}>
+          <Icon name={showCustomForm ? "chevron-up" : "plus"} size={15} />{showCustomForm ? "收起自定义" : "自定义食物"}
+        </button>
+      </p>
     </section>
 
     <!-- Right: Today's 4-Meal Ledger -->
@@ -471,17 +475,6 @@
       <section class="panel" aria-label="今日三餐明细">
         <div class="panel-head">
           <h3>今日餐单明细</h3>
-          <div class="slot-foot-acts">
-            <button type="button" class="btn btn-ghost btn-sm" on:click={() => { showSummary = true; copied = false; }}><Icon name="copy" size={15} />生成小结</button>
-            <button
-              type="button"
-              class="btn btn-sm"
-              class:clear-confirm={confirmClear}
-              class:btn-ghost={!confirmClear}
-              disabled={plan.entries.length === 0}
-              on:click={handleClearToday}
-            >{confirmClear ? "确认清空？" : "清空今日"}</button>
-          </div>
         </div>
 
         <div class="slots-list">
@@ -489,7 +482,7 @@
             <article class="slot-block" class:is-active={activeSlot === group.id}>
               <header class="slot-head">
                 <div class="slot-title-wrap">
-                  <h4 class="slot-name"><button type="button" class="slot-title-button" aria-label={`把${group.label}设为当前餐次`} aria-pressed={activeSlot === group.id} on:click={() => { activeSlot = group.id; }}><Icon name={slotIcon[group.id]} size={16} />{group.label}</button></h4>
+                  <h4 class="slot-name"><Icon name={slotIcon[group.id]} size={16} />{group.label}</h4>
                   <span class="slot-kcal nums">{group.totals.calories} kcal</span>
                 </div>
                 {#if group.items.length > 0}
@@ -529,6 +522,17 @@
             </article>
           {/each}
         </div>
+          <div class="slot-foot-acts plan-secondary">
+            <button type="button" class="btn btn-ghost btn-sm" on:click={() => { showSummary = true; copied = false; }}><Icon name="copy" size={15} />生成小结</button>
+            <button
+              type="button"
+              class="btn btn-sm"
+              class:clear-confirm={confirmClear}
+              class:btn-ghost={!confirmClear}
+              disabled={plan.entries.length === 0}
+              on:click={handleClearToday}
+            >{confirmClear ? "确认清空？" : "清空今日"}</button>
+          </div>
       </section>
 
       <section class="panel panel-tight avoid-panel">
@@ -907,4 +911,6 @@
   .slot-title-button { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 32px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
   .clear-confirm { color: var(--stamp); }
   .step-btn, .remove-btn { min-width: 32px; min-height: 32px; border: 0; background: transparent; }
+  .picker-more { margin: 0.4rem 0 0; }
+  .plan-secondary { display: flex; justify-content: flex-start; gap: 0.9rem; margin-top: 0.9rem; }
 </style>
