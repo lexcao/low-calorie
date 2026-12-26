@@ -19,6 +19,8 @@
   let message = '', error = '';
   let deleting = '';
   let tab = 'takeout';
+  let openEntry = '';
+  let showAdd = false;
   let manual = { name: '', slot: 'lunch', calories: '', protein: '', carbs: '', fat: '', servings: 1 };
   let pending = null;
   let fileInput;
@@ -130,7 +132,6 @@
   <div class="page-head">
     <div>
       <h2 class="page-title">饮食打卡与趋势复盘</h2>
-      <p class="page-sub">记下实际吃了什么，核对当日热量与蛋白质缺口，复盘近 7 天达标情况。数据仅存本机。</p>
     </div>
     <div class="date-strip" role="group" aria-label="选择日期">
       {#each days7 as d}
@@ -176,13 +177,8 @@
           </div>
         {:else}
           <div class="no-target" data-testid="no-target">
-            <strong>还没有设定热量目标</strong>
-            <p>设定目标后这里会计算当日热量与蛋白质缺口。</p>
-            <div class="guide-links">
-              <a class="btn btn-ghost btn-sm" href="/#/targets"><Icon name="calculator" size={15} />去热量目标计算器</a>
-              <a class="btn btn-sm" href="/#/plan"><Icon name="utensils" size={15} />去今日搭配设置预算</a>
-            </div>
-            <p class="no-target-sum nums">当天已记录 {totals.calories} kcal · 蛋白质 {totals.protein} g</p>
+            <p class="no-target-sum nums">已记录 {totals.calories} kcal · 蛋白质 {totals.protein} g</p>
+            <p class="no-target-hint">设定目标后可看缺口。<a href="/#/targets">去设置</a></p>
           </div>
         {/if}
       </div>
@@ -213,31 +209,34 @@
         {#each groups as g}
           <li class="slot-sep"><Icon name={slotIcon[g.id]} size={15} />{g.label}</li>
           {#each g.items as e (e.id)}
-            <li class="entry-row">
-              <div class="entry-info">
+            <li class="entry-row" class:is-open={openEntry === e.id}>
+              <button type="button" class="entry-trigger" aria-expanded={openEntry === e.id} aria-label={(openEntry === e.id ? '收起 ' : '调整 ') + e.name} on:click={() => { openEntry = openEntry === e.id ? '' : e.id; deleting = ''; }}>
                 <strong>{e.name}</strong>
-                <span class="entry-sub">{e.portion}{e.source === 'plan' ? ' · 今日搭配' : e.source === 'dish' ? ' · 菜品库' : ''}</span>
-              </div>
-              <div class="entry-right">
-                <span class="entry-kcal nums">{Math.round(e.calories * e.servings)} kcal · 蛋白 {Math.round(e.protein * e.servings * 10) / 10}g</span>
+                {#if e.servings !== 1}<span class="servings nums">×{e.servings}</span>{/if}
+                <span class="entry-kcal nums">{Math.round(e.calories * e.servings)} kcal</span>
+              </button>
+              {#if openEntry === e.id}
                 <div class="entry-ctrl">
+                  <span class="entry-sub">{e.portion} · 蛋白 {Math.round(e.protein * e.servings * 10) / 10}g</span>
                   <button type="button" class="step-btn" aria-label={'减少 ' + e.name + ' 份数'} on:click={() => portion(e.id, -0.5)}><Icon name="minus" size={14} /></button>
                   <span class="servings nums">×{e.servings}</span>
                   <button type="button" class="step-btn" aria-label={'增加 ' + e.name + ' 份数'} on:click={() => portion(e.id, 0.5)}><Icon name="plus" size={14} /></button>
                   <button type="button" class="btn btn-sm" class:delete-confirm={deleting === e.id} class:btn-ghost={deleting !== e.id} on:click={() => remove(e.id)}><Icon name="trash" size={14} />{deleting === e.id ? '确认删除' : '删除'}</button>
                   {#if deleting === e.id}<button type="button" class="btn btn-ghost btn-sm" on:click={() => deleting = ''}>取消</button>{/if}
                 </div>
-              </div>
+              {/if}
             </li>
           {/each}
         {/each}
       </ul>
     </section>
 
-    <!-- Right Column: Quick Manual Add -->
+    <!-- Right Column: Quick Manual Add, folded until asked -->
+    <details class="fold add-fold" bind:open={showAdd}>
+    <summary class="fold-sum"><Icon name="plus" size={15} />添加食物{selected === todayKey ? '' : '（' + fmtDay(selected) + '）'}</summary>
     <section class="panel" aria-labelledby="add-title">
       <div class="panel-head">
-        <h3 id="add-title" class="with-ico"><Icon name="plus" size={17} />手动添加{selected === todayKey ? '' : '（' + fmtDay(selected) + '）'}</h3>
+        <h3 id="add-title" class="sr-only">手动添加</h3>
       </div>
 
       <div class="seg-tabs add-tabs" role="tablist" aria-label="添加方式">
@@ -250,11 +249,11 @@
         <ul class="food-list">
           {#each TAKEOUT_HOME_FOODS as f}
             <li class="food-row">
-              <div class="food-meta">
+              <button type="button" class="food-pick" on:click={() => addFood(f)} aria-label={'记录 ' + f.name}>
                 <strong>{f.name}</strong>
-                <span class="nums">{f.portion} · {f.calories} kcal · 蛋白 {f.protein}g</span>
-              </div>
-              <button type="button" class="btn btn-ghost btn-sm" on:click={() => addFood(f)} aria-label={'记录 ' + f.name}><Icon name="plus" size={14} />记录</button>
+                <span class="nums food-kcal">{f.calories} kcal</span>
+                <Icon name="plus" size={15} />
+              </button>
             </li>
           {/each}
         </ul>
@@ -269,12 +268,12 @@
         <ul class="food-list">
           {#each dishes as d}
             <li class="food-row">
-              <div class="food-meta">
+              <button type="button" class="food-pick" disabled={dishConflicts(d, avoid).length > 0} on:click={() => addDish(d)} aria-label={'记录 ' + d.name}>
                 <strong>{d.name}</strong>
-                <span class="nums">{d.category} · {d.calories} kcal · 蛋白 {d.protein}g</span>
                 {#if dishConflicts(d, avoid).length}<span class="conflict-txt">含忌口：{dishConflicts(d, avoid).join('、')}</span>{/if}
-              </div>
-              <button type="button" class="btn btn-ghost btn-sm" disabled={dishConflicts(d, avoid).length > 0} on:click={() => addDish(d)} aria-label={'记录 ' + d.name}><Icon name="plus" size={14} />记录</button>
+                <span class="nums food-kcal">{d.calories} kcal</span>
+                <Icon name="plus" size={15} />
+              </button>
             </li>
           {/each}
         </ul>
@@ -316,15 +315,15 @@
         </form>
       {/if}
     </section>
+    </details>
   </div>
 
   <!-- Full-width 7-Day Trend Review -->
+  <details class="fold trend-fold">
+  <summary class="fold-sum nums" data-testid="trend-summary"><Icon name="chart" size={15} />近 7 天 · 记录 {trend.loggedDays} 天，达标 {trend.metDays} 天</summary>
   <section class="panel trend-panel" aria-labelledby="trend-title">
     <div class="panel-head">
-      <div>
-        <h3 id="trend-title" class="with-ico"><Icon name="chart" size={17} />近 7 天达标复盘</h3>
-        <p class="trend-summary nums" data-testid="trend-summary">近 7 天记录 <strong>{trend.loggedDays}</strong> 天，达标 <strong>{trend.metDays}</strong> 天</p>
-      </div>
+      <h3 id="trend-title" class="sr-only">近 7 天达标复盘</h3>
       <div class="legend">
         <span><i class="sw bar-met"></i>达标</span>
         <span><i class="sw bar-miss"></i>未达标</span>
@@ -412,6 +411,7 @@
 
     <details class="quiet-details"><summary>达标规则</summary><p class="rule-foot" data-testid="rule">{RULE_TEXT} 过去日期若曾保存当日预算则沿用当日预算，否则沿用当前目标。</p></details>
   </section>
+  </details>
 
   <!-- Backup / Restore Footer Bar -->
   <details class="io-panel quiet-details">
@@ -830,4 +830,28 @@
   .table-more > summary::-webkit-details-marker { display: none; }
   .table-more > summary:hover { color: var(--ink); }
   .table-more .table-wrap { margin-top: 0.4rem; }
+  .fold > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.5rem; color: var(--ink-muted); font-size: 0.9rem; }
+  .fold > summary::-webkit-details-marker { display: none; }
+  .fold > summary::after { content: "＋"; font-size: 0.78rem; }
+  .fold[open] > summary::after { content: "－"; }
+  .fold > summary:hover { color: var(--ink); }
+  .fold[open] > :not(summary) { animation: fold-in 180ms var(--ease); }
+  @keyframes fold-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .fold[open] > :not(summary) { animation: none; } }
+  .add-fold { margin-top: 1.6rem; }
+  .add-fold[open] > summary { margin-bottom: 0.6rem; }
+  .trend-fold { display: block; margin-top: 2.2rem; }
+  .no-target-hint { margin: 0.3rem 0 0; font-size: 0.86rem; color: var(--ink-muted); }
+  .no-target-hint a { color: var(--ink-soft); margin-left: 0.4rem; }
+  .no-target .no-target-sum { margin-top: 0; font-size: 1.05rem; color: var(--ink); }
+  .entry-trigger { display: flex; align-items: baseline; gap: 0.5rem; width: 100%; padding: 0.35rem 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .entry-trigger .entry-kcal { margin-left: auto; color: var(--ink-muted); font-size: 0.86rem; white-space: nowrap; }
+  .entry-trigger .servings { color: var(--ink-muted); font-size: 0.82rem; }
+  .entry-row.is-open .entry-ctrl { display: flex; align-items: center; flex-wrap: wrap; gap: 0.3rem 0.5rem; padding: 0 0 0.5rem; animation: fold-in 180ms var(--ease); }
+  .entry-row.is-open .entry-sub { margin-right: auto; font-size: 0.8rem; color: var(--ink-muted); }
+  .food-pick { display: flex; align-items: baseline; gap: 0.6rem; width: 100%; min-height: 2.6rem; padding: 0.45rem 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .food-pick .food-kcal { margin-left: auto; color: var(--ink-muted); font-size: 0.86rem; white-space: nowrap; }
+  .food-pick :global(.ico) { color: var(--ink-muted); align-self: center; }
+  .food-pick:hover strong { text-decoration: underline; text-underline-offset: 4px; }
+  .food-pick:disabled { opacity: 0.5; cursor: not-allowed; }
 </style>

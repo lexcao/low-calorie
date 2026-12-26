@@ -48,6 +48,8 @@
   let customTargetInput = String(plan.calorieTarget);
   let showCustomForm = false;
   let showAvoid = false;
+  let openEntry = "";
+  let showAllFoods = false;
   let customName = "";
   let customSlot = "lunch";
   let customPortion = "";
@@ -226,7 +228,7 @@
   <div class="page-head">
     <div>
       <h2 class="page-title">今日搭配与热量预算</h2>
-      <p class="page-sub">{dateLabel} · 自动保存于本机</p>
+      <p class="page-sub">{dateLabel}</p>
     </div>
   </div>
 
@@ -258,48 +260,15 @@
         </div>
       </div>
 
-      <div class="macro-grid">
-        <div class="macro-item">
-          <div class="macro-head">
-            <span class="macro-name">蛋白质</span>
-            <span class="macro-val nums" class:is-over={budget.protein.isOver}>{budget.protein.consumed} / {budget.protein.target}g</span>
-          </div>
-          <div class="progress-track">
-            <div class="progress-fill fill-protein" class:is-over={budget.protein.isOver} style="width: {budget.protein.barPercent}%"></div>
-          </div>
-          <span class="macro-sub nums" class:is-over={budget.protein.isOver}>
-            {budget.protein.isOver ? `超 ${budget.protein.overBy}g` : `余 ${budget.protein.remaining}g`}
-          </span>
-        </div>
-
-        <div class="macro-item">
-          <div class="macro-head">
-            <span class="macro-name">碳水</span>
-            <span class="macro-val nums" class:is-over={budget.carbs.isOver}>{budget.carbs.consumed} / {budget.carbs.target}g</span>
-          </div>
-          <div class="progress-track">
-            <div class="progress-fill fill-carbs" class:is-over={budget.carbs.isOver} style="width: {budget.carbs.barPercent}%"></div>
-          </div>
-          <span class="macro-sub nums" class:is-over={budget.carbs.isOver}>
-            {budget.carbs.isOver ? `超 ${budget.carbs.overBy}g` : `余 ${budget.carbs.remaining}g`}
-          </span>
-        </div>
-
-        <div class="macro-item">
-          <div class="macro-head">
-            <span class="macro-name">脂肪</span>
-            <span class="macro-val nums" class:is-over={budget.fat.isOver}>{budget.fat.consumed} / {budget.fat.target}g</span>
-          </div>
-          <div class="progress-track">
-            <div class="progress-fill fill-fat" class:is-over={budget.fat.isOver} style="width: {budget.fat.barPercent}%"></div>
-          </div>
-          <span class="macro-sub nums" class:is-over={budget.fat.isOver}>
-            {budget.fat.isOver ? `超 ${budget.fat.overBy}g` : `余 ${budget.fat.remaining}g`}
-          </span>
-        </div>
-      </div>
+      <p class="macro-line nums">
+        <span class:is-over={budget.protein.isOver}>蛋白质 {budget.protein.consumed}/{budget.protein.target}g</span>
+        <span class:is-over={budget.carbs.isOver}>碳水 {budget.carbs.consumed}/{budget.carbs.target}g</span>
+        <span class:is-over={budget.fat.isOver}>脂肪 {budget.fat.consumed}/{budget.fat.target}g</span>
+      </p>
     </div>
 
+    <details class="fold target-fold">
+    <summary class="fold-sum nums">目标 {plan.calorieTarget} kcal</summary>
     <div class="target-bar">
       <span class="target-label">每日目标</span>
       <div class="preset-group" role="group" aria-label="热量目标档位">
@@ -332,6 +301,7 @@
         <a href="/#/targets"><Icon name="calculator" size={15} />热量目标计算器</a>
       </span>
     </div>
+    </details>
   </section>
 
   <!-- 2-Column Split Workbench: Picker + Today's 4 Meals -->
@@ -381,7 +351,6 @@
         </div>
       </div>
 
-      <p class="picker-hint">点右侧「＋」加入<strong>{activeSlotLabel}</strong>（热量按常见份量估算）</p>
 
       {#if activeCategory === "mine" && !availableDishes(dishes, avoid).length}
         <p class="empty-msg">{drawDish(dishes, avoid).error} <a href="/#/library">前往菜品库</a></p>
@@ -391,7 +360,7 @@
         <p class="empty-msg">没找到「{searchQuery}」，可在列表下方「自定义食物」直接记录。</p>
       {:else if filteredFoods.length > 0}
         <div class="food-list">
-          {#each filteredFoods as food (food.id)}
+          {#each (showAllFoods || searchQuery.trim() ? filteredFoods : filteredFoods.slice(0, 6)) as food (food.id)}
             <div class="food-row">
               <div class="food-info">
                 <div class="food-title">
@@ -401,10 +370,7 @@
                     <span class="conflict-tag">含忌口：{dishConflicts(food, avoid).join("、")}</span>
                   {/if}
                 </div>
-                <div class="food-macros nums">
-                  <strong>{food.calories} kcal</strong>
-                  <span>· 蛋 {food.protein}g · 碳 {food.carbs}g · 脂 {food.fat}g</span>
-                </div>
+                <span class="food-kcal nums">{food.calories} kcal</span>
               </div>
               <button
                 type="button"
@@ -417,6 +383,14 @@
             </div>
           {/each}
         </div>
+      {/if}
+
+      {#if !searchQuery.trim() && filteredFoods.length > 6}
+        <p class="picker-more">
+          <button type="button" class="btn btn-ghost btn-sm" aria-expanded={showAllFoods} on:click={() => { showAllFoods = !showAllFoods; }}>
+            {showAllFoods ? "收起" : `显示全部 ${filteredFoods.length} 项`}
+          </button>
+        </p>
       {/if}
 
       {#if showCustomForm}
@@ -470,44 +444,44 @@
       </p>
     </section>
 
-    <!-- Right: Today's 4-Meal Ledger -->
+    <!-- Right: Today's meals, only the ones with food -->
     <div class="slots-col">
       <section class="panel" aria-label="今日三餐明细">
         <div class="panel-head">
-          <h3>今日餐单明细</h3>
+          <h3>今日餐单</h3>
         </div>
 
+        {#if plan.entries.length === 0}
+          <p class="slot-empty">还没有安排。从左侧选食物，加入{activeSlotLabel}。</p>
+        {:else}
         <div class="slots-list">
-          {#each slotGroups as group (group.id)}
+          {#each slotGroups.filter((g) => g.items.length > 0) as group (group.id)}
             <article class="slot-block" class:is-active={activeSlot === group.id}>
               <header class="slot-head">
                 <div class="slot-title-wrap">
                   <h4 class="slot-name"><Icon name={slotIcon[group.id]} size={16} />{group.label}</h4>
                   <span class="slot-kcal nums">{group.totals.calories} kcal</span>
                 </div>
-                {#if group.items.length > 0}
-                  <span class="slot-macros nums">蛋 {group.totals.protein}g · 碳 {group.totals.carbs}g · 脂 {group.totals.fat}g</span>
-
-                {/if}
               </header>
-
-              {#if group.items.length === 0}
-                <p class="slot-empty">暂未添加</p>
-              {:else}
-                <ul class="entry-list">
-                  {#each group.items as entry (entry.id)}
-                    <li class="entry-row">
-                      <div class="entry-main">
-                        <div class="entry-name-line">
-                          <strong>{entry.name}</strong>
-                          <span class="entry-portion">{entry.portion}</span>
-                        </div>
-                        <div class="entry-sub nums">
-                          <strong>{Math.round(entry.calories * entry.servings)} kcal</strong>
-                          <span>· 蛋 {(Math.round(entry.protein * entry.servings * 10) / 10)}g · 碳 {(Math.round(entry.carbs * entry.servings * 10) / 10)}g · 脂 {(Math.round(entry.fat * entry.servings * 10) / 10)}g</span>
-                        </div>
-                      </div>
+              <ul class="entry-list">
+                {#each group.items as entry (entry.id)}
+                  <li class="entry-row" class:is-open={openEntry === entry.id}>
+                    <button
+                      type="button"
+                      class="entry-main entry-trigger"
+                      aria-expanded={openEntry === entry.id}
+                      aria-label={`${openEntry === entry.id ? "收起" : "调整"}${entry.name}`}
+                      on:click={() => { openEntry = openEntry === entry.id ? "" : entry.id; }}
+                    >
+                      <span class="entry-name-line">
+                        <strong>{entry.name}</strong>
+                        {#if entry.servings !== 1}<span class="entry-portion nums">×{entry.servings}</span>{/if}
+                      </span>
+                      <span class="entry-kcal nums">{Math.round(entry.calories * entry.servings)} kcal</span>
+                    </button>
+                    {#if openEntry === entry.id}
                       <div class="entry-controls">
+                        <span class="entry-sub nums">蛋 {(Math.round(entry.protein * entry.servings * 10) / 10)}g · 碳 {(Math.round(entry.carbs * entry.servings * 10) / 10)}g · 脂 {(Math.round(entry.fat * entry.servings * 10) / 10)}g</span>
                         <div class="stepper" role="group" aria-label={`${entry.name}份数`}>
                           <button type="button" class="step-btn" aria-label="减少0.5份" on:click={() => handleStepServing(entry.id, -0.5)}>−</button>
                           <span class="step-val nums">{entry.servings}份</span>
@@ -515,39 +489,42 @@
                         </div>
                         <button type="button" class="remove-btn" aria-label={`删除${entry.name}`} on:click={() => handleRemoveEntry(entry.id)}><Icon name="x" size={15} /></button>
                       </div>
-                    </li>
-                  {/each}
-                </ul>
-              {/if}
+                    {/if}
+                  </li>
+                {/each}
+              </ul>
             </article>
           {/each}
         </div>
-          <div class="slot-foot-acts plan-secondary">
-            <button type="button" class="btn btn-ghost btn-sm" on:click={() => { showSummary = true; copied = false; }}><Icon name="copy" size={15} />生成小结</button>
-            <button
-              type="button"
-              class="btn btn-sm"
-              class:clear-confirm={confirmClear}
-              class:btn-ghost={!confirmClear}
-              disabled={plan.entries.length === 0}
-              on:click={handleClearToday}
-            >{confirmClear ? "确认清空？" : "清空今日"}</button>
-          </div>
-      </section>
-
-      <section class="panel panel-tight avoid-panel">
-        <button type="button" class="avoid-toggle" on:click={() => showAvoid = !showAvoid} aria-expanded={showAvoid}>
-          <span class="avoid-title"><Icon name="ban" size={16} /><strong>忌口设置</strong>{avoid.length ? `（已避开 ${avoid.length} 项）` : '（未设置）'}</span>
-          <span class="avoid-state">{showAvoid ? '收起' : '展开'}<Icon name={showAvoid ? "chevron-up" : "chevron-down"} size={15} /></span>
-        </button>
-        {#if showAvoid}
-          <div class="avoid-inner">
-            <AvoidPicker bind:avoid />
-          </div>
         {/if}
       </section>
 
-      <p class="plan-footnote">记录仅存当前浏览器本地；热量与营养素按常见分量估算，仅供日常搭配参考。</p>
+      <details class="fold plan-more">
+        <summary class="fold-sum">更多</summary>
+        <div class="slot-foot-acts plan-secondary">
+          <button type="button" class="btn btn-ghost btn-sm" on:click={() => { showSummary = true; copied = false; }}><Icon name="copy" size={15} />生成小结</button>
+          <button
+            type="button"
+            class="btn btn-sm"
+            class:clear-confirm={confirmClear}
+            class:btn-ghost={!confirmClear}
+            disabled={plan.entries.length === 0}
+            on:click={handleClearToday}
+          >{confirmClear ? "确认清空？" : "清空今日"}</button>
+        </div>
+        <div class="avoid-panel">
+          <button type="button" class="avoid-toggle" on:click={() => showAvoid = !showAvoid} aria-expanded={showAvoid}>
+            <span class="avoid-title"><Icon name="ban" size={16} /><strong>忌口设置</strong>{avoid.length ? `（已避开 ${avoid.length} 项）` : '（未设置）'}</span>
+            <span class="avoid-state">{showAvoid ? '收起' : '展开'}<Icon name={showAvoid ? "chevron-up" : "chevron-down"} size={15} /></span>
+          </button>
+          {#if showAvoid}
+            <div class="avoid-inner">
+              <AvoidPicker bind:avoid />
+            </div>
+          {/if}
+        </div>
+        <p class="plan-footnote">记录仅存当前浏览器本地；热量与营养素按常见分量估算，仅供日常搭配参考。</p>
+      </details>
     </div>
   </div>
 </main>
@@ -913,4 +890,25 @@
   .step-btn, .remove-btn { min-width: 32px; min-height: 32px; border: 0; background: transparent; }
   .picker-more { margin: 0.4rem 0 0; }
   .plan-secondary { display: flex; justify-content: flex-start; gap: 0.9rem; margin-top: 0.9rem; }
+  .macro-line { display: flex; flex-wrap: wrap; gap: 0.35rem 1.4rem; margin: 0.9rem 0 0; font-size: 0.84rem; color: var(--ink-muted); }
+  .macro-line .is-over { color: var(--stamp); }
+  .fold > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem; min-height: 2.4rem; color: var(--ink-muted); font-size: 0.88rem; }
+  .fold > summary::-webkit-details-marker { display: none; }
+  .fold > summary::after { content: "＋"; font-size: 0.78rem; }
+  .fold[open] > summary::after { content: "－"; }
+  .fold > summary:hover { color: var(--ink); }
+  .fold[open] > :not(summary) { animation: fold-in 180ms var(--ease); }
+  @keyframes fold-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .fold[open] > :not(summary) { animation: none; } }
+  .target-fold { margin-top: 0.6rem; }
+  .target-fold .target-bar { margin-top: 0.2rem !important; }
+  .food-row .food-info { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; flex: 1 1 auto; }
+  .food-kcal { font-size: 0.84rem; color: var(--ink-muted); white-space: nowrap; margin-left: auto; }
+  .entry-trigger { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; width: 100%; padding: 0.2rem 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .entry-kcal { font-size: 0.84rem; color: var(--ink-muted); white-space: nowrap; }
+  .entry-row.is-open .entry-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem 0.9rem; width: 100%; padding: 0.2rem 0 0.4rem; animation: fold-in 180ms var(--ease); }
+  .plan-more { margin-top: 1.6rem; }
+  .plan-more .avoid-panel { margin-top: 0.6rem; }
+  .plan-more .plan-footnote { margin-top: 0.9rem; }
+  .slot-empty { margin: 0; color: var(--ink-muted); font-size: 0.9rem; }
 </style>

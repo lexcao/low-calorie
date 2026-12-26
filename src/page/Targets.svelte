@@ -43,7 +43,6 @@
   <div class="page-head">
     <div>
       <h2 class="page-title">热量目标计算器</h2>
-      <p class="page-sub">基于 Mifflin-St Jeor 公式估算每日消耗与减脂预算，结果仅供参考。</p>
     </div>
     {#if synced !== null}
       <span class="sync-pill nums">已同步预算 {synced} kcal</span>
@@ -54,7 +53,6 @@
     <section class="panel" aria-label="身体与活动参数">
       <div class="panel-head">
         <h3 class="with-ico"><Icon name="pencil" size={17} />基础参数</h3>
-        <span class="panel-note">每日缺口：温和 275 / 标准 550 / 较快 825 kcal</span>
       </div>
       <div class="form-grid">
         <label class="field">

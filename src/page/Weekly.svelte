@@ -110,16 +110,19 @@
   <div class="page-head">
     <div>
       <h2 class="page-title">一周餐单与采购清单</h2>
-      <p class="page-sub">按每日热量上限生成七天三餐，喜欢的餐次可锁定，自动汇总采购清单。</p>
-    </div>
-    <div class="head-stats nums">
-      <span>已排 <strong>{plannedDays} / 7</strong> 天</span>
-      <span>日均 <strong>{average}</strong> kcal</span>
     </div>
   </div>
 
   <!-- Configuration Panel -->
   <section class="panel config-panel" aria-label="搭配设置">
+    <div class="config-foot">
+      <button type="button" class="btn btn-accent" on:click={generate}><Icon name={plannedDays > 0 ? 'refresh' : 'calendar-range'} size={17} />
+        {plannedDays > 0 ? '重新生成未锁定餐次' : '生成一周餐单'}
+      </button>
+      <span class="cfg-current nums">每日上限 {state.target} kcal</span>
+    </div>
+    <details class="fold cfg-fold">
+    <summary class="fold-sum">设置上限、口味与忌口</summary>
     <div class="config-grid">
       <div class="cfg-block">
         <div class="cfg-label">
@@ -163,10 +166,7 @@
       </div>
     </div>
 
-    <div class="config-foot">
-      <button type="button" class="btn btn-accent" on:click={generate}><Icon name={plannedDays > 0 ? 'refresh' : 'calendar-range'} size={17} />
-        {plannedDays > 0 ? '重新生成未锁定餐次' : '生成一周餐单'}
-      </button>
+    <div class="config-foot cfg-links">
       <button type="button" class="btn btn-ghost btn-sm" on:click={() => showAvoid = !showAvoid}><Icon name="ban" size={15} />
         忌口设置{avoid.length ? `（已选 ${avoid.length} 项）` : ''}
       </button>
@@ -179,12 +179,14 @@
       </div>
     {/if}
 
+    </details>
     {#if message}
       <p class="banner banner-warn" role="alert" style="margin-top: 0.85rem;">{message}</p>
     {/if}
   </section>
 
   <!-- 7-Day Ledger Grid -->
+  {#if state.days.some(d => SLOTS.some(sl => d.meals[sl]))}
   <div class="week-grid">
     {#each state.days as day, i}
       <section class="panel panel-tight day-card" aria-label={`第 ${i + 1} 天`}>
@@ -193,10 +195,6 @@
           <span class="day-cap nums" class:is-over={totals[i].calories > state.target}>
             {totals[i].calories} / {state.target} kcal
           </span>
-        </div>
-
-        <div class="day-bar" role="progressbar" aria-label={`第 ${i + 1} 天热量占上限比例`} aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.min(100, Math.round(totals[i].calories / state.target * 100))}>
-          <span class:is-over={totals[i].calories > state.target} style={`width: ${Math.min(100, totals[i].calories / state.target * 100)}%`}></span>
         </div>
 
         {#if day.error}<p class="day-err" role="alert">{day.error}</p>{/if}
@@ -270,17 +268,19 @@
           {/each}
         </div>
 
-        <p class="day-macros nums">蛋白 {totals[i].protein}g · 碳水 {totals[i].carbs}g · 脂肪 {totals[i].fat}g</p>
       </section>
     {/each}
   </div>
 
+  {/if}
+
   <!-- Shopping List -->
+  <details class="fold shop-fold">
+  <summary class="fold-sum nums"><Icon name="cart" size={15} />采购清单{list.length ? ` · ${list.length} 项` : ''}</summary>
   <section class="panel shop-panel" aria-label="一周采购清单">
     <div class="panel-head">
       <div>
-        <h3 class="with-ico"><Icon name="cart" size={17} />采购清单</h3>
-        <span class="shop-sub">按食材分类汇总标准份量，勾选已购项。</span>
+        <h3 class="sr-only">采购清单</h3>
       </div>
       <div class="shop-ctrl">
         <label class="filter-chk">
@@ -317,6 +317,7 @@
       </div>
     {/if}
   </section>
+  </details>
 </main>
 
 <style>
@@ -481,4 +482,19 @@
   .mini-btn:hover:not(:disabled) { color: var(--ink); }
   .mini-btn.is-locked { color: var(--accent-ink); background: transparent; font-weight: 700; }
   .meal-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.9rem; padding: 0.1rem 0 0.2rem 3.1rem; }
+  .fold > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.5rem; color: var(--ink-muted); font-size: 0.9rem; }
+  .fold > summary::-webkit-details-marker { display: none; }
+  .fold > summary::after { content: "＋"; font-size: 0.78rem; }
+  .fold[open] > summary::after { content: "－"; }
+  .fold > summary:hover { color: var(--ink); }
+  .fold[open] > :not(summary) { animation: fold-in 180ms var(--ease); }
+  @keyframes fold-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .fold[open] > :not(summary) { animation: none; } }
+  .config-panel .config-foot { margin-top: 0 !important; }
+  .cfg-current { color: var(--ink-muted); font-size: 0.88rem; }
+  .cfg-fold { display: block; margin-top: 0.4rem; }
+  .cfg-fold .config-grid { margin-top: 0.8rem; }
+  .cfg-links { margin-top: 1.2rem !important; }
+  .shop-fold { display: block; margin-top: 2.4rem; }
+  .week-grid { margin-top: 1.6rem; }
 </style>
