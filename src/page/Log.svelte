@@ -410,14 +410,14 @@
     </div>
     </details>
 
-    <p class="rule-foot" data-testid="rule">{RULE_TEXT} 过去日期若曾保存当日预算则沿用当日预算，否则沿用当前目标。</p>
+    <details class="quiet-details"><summary>达标规则</summary><p class="rule-foot" data-testid="rule">{RULE_TEXT} 过去日期若曾保存当日预算则沿用当日预算，否则沿用当前目标。</p></details>
   </section>
 
   <!-- Backup / Restore Footer Bar -->
-  <section class="panel panel-tight io-panel" aria-labelledby="io-title">
+  <details class="io-panel quiet-details">
+    <summary>导出与恢复</summary>
     <div class="io-row">
       <div>
-        <h3 id="io-title" class="io-title with-ico"><Icon name="download" size={17} />导出与恢复</h3>
         <p class="io-sub nums">仅含饮食打卡记录（当前 {savedCount.days} 天 · {savedCount.entries} 条），不含目标与菜品库。</p>
       </div>
       <div class="io-actions">
@@ -440,7 +440,7 @@
         </div>
       </div>
     {/if}
-  </section>
+  </details>
 </main>
 
 <style>
@@ -798,7 +798,11 @@
     line-height: 1.55;
   }
 
+  .quiet-details summary { display: inline-flex; align-items: center; min-height: 2.25rem; cursor: pointer; color: var(--ink-soft); font-size: 0.84rem; list-style: none; }
+  .quiet-details summary::-webkit-details-marker { display: none; }
+  .quiet-details summary:hover { color: var(--ink); }
   .io-panel { margin-top: 1.1rem; }
+  .io-row { margin-top: 0.6rem; }
   .io-row {
     display: flex;
     align-items: center;

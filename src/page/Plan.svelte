@@ -366,7 +366,7 @@
               class="cat-btn"
               class:is-active={!searchQuery.trim() && activeCategory === cat.id}
               on:click={() => { activeCategory = cat.id; searchQuery = ""; }}
-            ><Icon name={catIcon[cat.id] || "book"} size={15} />{cat.label}</button>
+            >{cat.label}</button>
           {/each}
         </div>
         <div class="search-wrap">
@@ -737,8 +737,8 @@
     background: var(--paper);
     color: var(--ink-soft);
     font: inherit;
-    font-size: 0.8rem;
-    font-weight: 700;
+    font-size: 0.76rem;
+    font-weight: 400;
     cursor: pointer;
   }
   .cat-btn.is-active { border-color: var(--accent); background: var(--accent-tint); color: var(--accent-ink); }

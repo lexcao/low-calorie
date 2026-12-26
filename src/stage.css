@@ -1274,7 +1274,7 @@ body { font-size: 16px; line-height: 1.6; }
 .seg-tab[aria-selected="true"] .ico { color: var(--ink); }
 
 .workbench .cat-btn { color: var(--ink-muted) !important; font-weight: 400 !important; margin-right: 1.1rem !important; }
-.workbench .cat-btn.is-active { color: var(--ink) !important; font-weight: 700 !important; }
+.workbench .cat-btn.is-active { color: var(--ink) !important; font-weight: 400 !important; }
 .workbench .date-btn { color: var(--ink-muted); }
 .workbench .date-btn.is-active { color: var(--ink) !important; font-weight: 700; }
 .workbench .preset-group .btn,

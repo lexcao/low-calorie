@@ -205,33 +205,38 @@
         <div class="day-meals">
           {#each SLOTS as slot}
             <div class="meal-row">
-              <div class="meal-top">
+              {#if day.meals[slot] || availableDishes(dishes, avoid).length > 0}
+                <button type="button" class="meal-top meal-trigger"
+                  aria-expanded={openMeal === (i + '-' + slot)}
+                  aria-label={(openMeal === (i + '-' + slot) ? '收起' : '调整') + '第 ' + (i + 1) + ' 天' + labels[slot]}
+                  on:click={() => openMeal = openMeal === (i + '-' + slot) ? '' : (i + '-' + slot)}>
                 <span class="slip-label with-ico"><Icon name={slotIcon[slot]} size={15} />{labels[slot]}</span>
                 {#if day.meals[slot]}
-                  <div class="meal-name">
-                    <strong>{day.meals[slot].name}</strong>
+                  <span class="meal-name">
+                    <strong>{#each day.meals[slot].name.split(' / ') as part, k}{#if k}<wbr /> / {/if}{part}{/each}</strong>
                     {#if day.meals[slot].locked}<span class="lock-tag">锁定</span>{/if}
                     {#if mealConflicts(day.meals[slot], avoid).length}<span class="conflict-tag">含忌口</span>{/if}
-                  </div>
+                  </span>
+                  <span class="nums meal-kcal">{day.meals[slot].calories} kcal</span>
                 {:else}
                   <span class="meal-empty">暂未安排</span>
                 {/if}
-              </div>
-
-              <div class="meal-foot">
+                </button>
+              {:else}
+                <div class="meal-top">
+                <span class="slip-label with-ico"><Icon name={slotIcon[slot]} size={15} />{labels[slot]}</span>
                 {#if day.meals[slot]}
+                  <span class="meal-name">
+                    <strong>{#each day.meals[slot].name.split(' / ') as part, k}{#if k}<wbr /> / {/if}{part}{/each}</strong>
+                    {#if day.meals[slot].locked}<span class="lock-tag">锁定</span>{/if}
+                    {#if mealConflicts(day.meals[slot], avoid).length}<span class="conflict-tag">含忌口</span>{/if}
+                  </span>
                   <span class="nums meal-kcal">{day.meals[slot].calories} kcal</span>
+                {:else}
+                  <span class="meal-empty">暂未安排</span>
                 {/if}
-                {#if day.meals[slot] || availableDishes(dishes, avoid).length > 0}
-                  <button
-                    type="button"
-                    class="meal-adjust"
-                    aria-expanded={openMeal === (i + '-' + slot)}
-                    aria-label={(openMeal === (i + '-' + slot) ? '收起' : '调整') + '第 ' + (i + 1) + ' 天' + labels[slot]}
-                    on:click={() => openMeal = openMeal === (i + '-' + slot) ? '' : (i + '-' + slot)}
-                  >{openMeal === (i + '-' + slot) ? '收起' : '调整'}</button>
-                {/if}
-              </div>
+                </div>
+              {/if}
               {#if openMeal === (i + '-' + slot)}
                 <div class="meal-tools">
                   {#if day.meals[slot]}
@@ -393,22 +398,15 @@
   .meal-row { padding: 0.5rem 0; border-top: 1px solid var(--line); }
   .meal-row:first-child { border-top: 0; padding-top: 0; }
   .meal-top { display: flex; align-items: baseline; gap: 0.5rem; }
-  .meal-name { font-size: 0.88rem; line-height: 1.35; overflow-wrap: anywhere; }
+  .meal-trigger { width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .meal-trigger:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  .meal-top .slip-label { flex: none; }
+  .meal-name { flex: 1; min-width: 0; font-size: 0.88rem; line-height: 1.35; overflow-wrap: break-word; word-break: keep-all; }
   .meal-empty { font-size: 0.82rem; color: var(--ink-muted); }
   .lock-tag { font-size: 0.7rem; padding: 0.05rem 0.35rem; background: var(--accent-tint); color: var(--accent-ink); border-radius: 2px; margin-left: 0.25rem; }
   .conflict-tag { font-size: 0.7rem; padding: 0.05rem 0.35rem; background: var(--stamp-tint); color: var(--stamp); border-radius: 2px; margin-left: 0.25rem; }
 
-  .meal-foot {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.4rem;
-    flex-wrap: wrap;
-    margin-top: 0.35rem;
-    padding-left: 3.1rem;
-  }
-  .meal-kcal { font-size: 0.76rem; color: var(--ink-muted); }
-  .meal-acts { display: flex; gap: 0.3rem; }
+  .meal-kcal { margin-left: auto; flex: none; white-space: nowrap; font-size: 0.76rem; color: var(--ink-muted); }
   .mini-btn {
     padding: 0.12rem 0.45rem;
     border: 1px solid var(--line);
@@ -482,7 +480,5 @@
   .dish-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .mini-btn:hover:not(:disabled) { color: var(--ink); }
   .mini-btn.is-locked { color: var(--accent-ink); background: transparent; font-weight: 700; }
-  .meal-adjust { margin-left: auto; min-height: 32px; padding: 0 0.2rem; border: 0; background: transparent; color: var(--ink-muted); font: inherit; font-size: 0.76rem; cursor: pointer; }
-  .meal-adjust:hover, .meal-adjust[aria-expanded="true"] { color: var(--ink); }
   .meal-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.9rem; padding: 0.1rem 0 0.2rem 3.1rem; }
 </style>

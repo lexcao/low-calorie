@@ -9,7 +9,7 @@
   const known = [...new Set(AVOID_GROUPS.flatMap(g => g.items))];
   const empty = () => ({ name: '', category: '家常菜', calories: '', protein: '', carbs: '', fat: '', ingredients: [] });
   let nameInput;
-  let form = empty(), other = '', dishes = [], avoid = [], error = '', message = '', slot = 'lunch', deleting = '';
+  let form = empty(), other = '', dishes = [], avoid = [], error = '', message = '', slot = 'lunch', deleting = '', openDish = '';
 
   onMount(() => {
     dishes = loadDishes(localStorage);
@@ -28,6 +28,8 @@
   }
 
   async function edit(d) {
+    openDish = '';
+    deleting = '';
     form = { ...d, ingredients: d.ingredients.filter(x => known.includes(x)) };
     other = d.ingredients.filter(x => !known.includes(x)).join('、');
     error = '';
@@ -42,6 +44,7 @@
     if (saveDishes(localStorage, next)) {
       dishes = next;
       deleting = '';
+      openDish = '';
       message = '菜品已删除。';
     } else {
       error = '删除失败，请检查浏览器存储设置。';
@@ -171,10 +174,13 @@
               {/if}
               <div class="dish-acts">
                 <button class="btn btn-ghost btn-sm" type="button" disabled={dishConflicts(dish, avoid).length > 0} on:click={() => add(dish)}><Icon name="plus" size={14} />加入今日搭配</button>
+                <button class="btn btn-ghost btn-sm" type="button" aria-expanded={openDish === dish.id} aria-label={dish.name + '更多操作'} on:click={() => { openDish = openDish === dish.id ? '' : dish.id; deleting = ''; }}>更多</button>
+                {#if openDish === dish.id}
                 <button class="btn btn-ghost btn-sm" type="button" on:click={() => edit(dish)}><Icon name="pencil" size={14} />编辑</button>
                 <button class="btn btn-ghost btn-sm" class:delete-confirm={deleting === dish.id} type="button" on:click={() => remove(dish.id)}><Icon name="trash" size={14} />{deleting === dish.id ? '确认删除' : '删除'}</button>
                 {#if deleting === dish.id}
                   <button class="btn btn-ghost btn-sm" type="button" on:click={() => deleting = ''}>取消</button>
+                {/if}
                 {/if}
               </div>
             </article>
