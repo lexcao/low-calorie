@@ -1357,3 +1357,19 @@ body { font-size: 16px; line-height: 1.6; }
 .workbench .ledger-table td:first-child { padding-left: 0; }
 .slip, .slip.is-today-slip { border-top: 0 !important; }
 .slips, .slips-week { row-gap: 1.6rem; }
+
+/* 次要操作保持文字呈现，选中状态由字重和下划线表达。 */
+.btn:not(.btn-ink):not(.btn-primary):not(.btn-accent):not(.btn-danger) { border-color: transparent; background: transparent; color: var(--ink-soft); }
+.btn:not(.btn-ink):not(.btn-primary):not(.btn-accent):not(.btn-danger):hover:not(:disabled) { border-color: transparent; background: transparent; color: var(--ink); }
+.workbench .preset-group .btn.is-active,
+.workbench .cfg-row .btn.is-active,
+.workbench .date-btn.is-active,
+.workbench .cal-day button.is-selected { color: var(--ink) !important; font-weight: 700; text-decoration: underline !important; text-underline-offset: 4px; }
+.workbench .add-btn, .workbench .add-btn.is-added,
+.workbench .add-btn:hover:not(:disabled) { border-color: transparent !important; background: transparent !important; color: var(--ink-soft); }
+.workbench .add-btn:hover:not(:disabled) { color: var(--ink); }
+.workbench .add-btn.is-added { color: var(--accent-ink); }
+.workbench .step-btn, .workbench .remove-btn, .workbench .mini-btn { border: 0; background: transparent; }
+.workbench .mini-btn.is-locked { color: var(--accent-ink); font-weight: 700; }
+
+.btn.clear-confirm, .btn.delete-confirm { color: var(--stamp) !important; }

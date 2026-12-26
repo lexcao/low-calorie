@@ -170,9 +170,9 @@
                 <p class="dish-conflict">含忌口：{dishConflicts(dish, avoid).join('、')}</p>
               {/if}
               <div class="dish-acts">
-                <button class="btn btn-accent btn-sm" type="button" disabled={dishConflicts(dish, avoid).length > 0} on:click={() => add(dish)}><Icon name="plus" size={14} />加入今日搭配</button>
+                <button class="btn btn-ghost btn-sm" type="button" disabled={dishConflicts(dish, avoid).length > 0} on:click={() => add(dish)}><Icon name="plus" size={14} />加入今日搭配</button>
                 <button class="btn btn-ghost btn-sm" type="button" on:click={() => edit(dish)}><Icon name="pencil" size={14} />编辑</button>
-                <button class="btn btn-danger btn-sm" type="button" on:click={() => remove(dish.id)}><Icon name="trash" size={14} />{deleting === dish.id ? '确认删除' : '删除'}</button>
+                <button class="btn btn-ghost btn-sm" class:delete-confirm={deleting === dish.id} type="button" on:click={() => remove(dish.id)}><Icon name="trash" size={14} />{deleting === dish.id ? '确认删除' : '删除'}</button>
                 {#if deleting === dish.id}
                   <button class="btn btn-ghost btn-sm" type="button" on:click={() => deleting = ''}>取消</button>
                 {/if}
@@ -366,4 +366,7 @@
     gap: 0.45rem;
     margin-top: 0.6rem;
   }
+
+
+  .delete-confirm { color: var(--stamp); }
 </style>

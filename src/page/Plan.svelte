@@ -307,7 +307,7 @@
           <button
             type="button"
             class="btn btn-sm nums"
-            class:btn-ink={plan.calorieTarget === preset}
+            class:is-active={plan.calorieTarget === preset}
             on:click={() => handleSelectPreset(preset)}
           >{preset}</button>
         {/each}
@@ -472,11 +472,11 @@
         <div class="panel-head">
           <h3>今日餐单明细</h3>
           <div class="slot-foot-acts">
-            <button type="button" class="btn btn-ink btn-sm" on:click={() => { showSummary = true; copied = false; }}><Icon name="copy" size={15} />生成小结</button>
+            <button type="button" class="btn btn-ghost btn-sm" on:click={() => { showSummary = true; copied = false; }}><Icon name="copy" size={15} />生成小结</button>
             <button
               type="button"
               class="btn btn-sm"
-              class:btn-danger={confirmClear}
+              class:clear-confirm={confirmClear}
               class:btn-ghost={!confirmClear}
               disabled={plan.entries.length === 0}
               on:click={handleClearToday}
@@ -489,13 +489,12 @@
             <article class="slot-block" class:is-active={activeSlot === group.id}>
               <header class="slot-head">
                 <div class="slot-title-wrap">
-                  <h4 class="slot-name"><Icon name={slotIcon[group.id]} size={16} />{group.label}</h4>
+                  <h4 class="slot-name"><button type="button" class="slot-title-button" aria-label={`把${group.label}设为当前餐次`} aria-pressed={activeSlot === group.id} on:click={() => { activeSlot = group.id; }}><Icon name={slotIcon[group.id]} size={16} />{group.label}</button></h4>
                   <span class="slot-kcal nums">{group.totals.calories} kcal</span>
                 </div>
                 {#if group.items.length > 0}
                   <span class="slot-macros nums">蛋 {group.totals.protein}g · 碳 {group.totals.carbs}g · 脂 {group.totals.fat}g</span>
-                {:else}
-                  <button type="button" class="slot-jump" on:click={() => { activeSlot = group.id; }}>选为当前餐次</button>
+
                 {/if}
               </header>
 
@@ -809,17 +808,6 @@
   .slot-name { margin: 0; font-size: 0.92rem; font-weight: 700; }
   .slot-kcal { font-size: 0.84rem; font-weight: 700; color: var(--accent-ink); }
   .slot-macros { font-size: 0.76rem; color: var(--ink-muted); }
-  .slot-jump {
-    border: 0;
-    background: transparent;
-    color: var(--accent-ink);
-    font: inherit;
-    font-size: 0.76rem;
-    font-weight: 700;
-    cursor: pointer;
-    padding: 0;
-  }
-  .slot-jump:hover { text-decoration: underline; }
   .slot-empty { margin: 0.35rem 0 0; font-size: 0.8rem; color: var(--ink-muted); }
 
   .entry-list { list-style: none; padding: 0; margin: 0.5rem 0 0; }
@@ -838,7 +826,7 @@
   .entry-sub { font-size: 0.76rem; color: var(--ink-soft); margin-top: 0.1rem; }
 
   .entry-controls { display: inline-flex; align-items: center; gap: 0.35rem; }
-  .stepper { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+  .stepper { display: inline-flex; align-items: center; }
   .step-btn {
     width: 1.7rem;
     height: 1.7rem;
@@ -914,4 +902,9 @@
     overflow-y: auto;
   }
   .modal-actions { display: flex; gap: 0.5rem; margin-top: 0.9rem; }
+
+
+  .slot-title-button { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 32px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+  .clear-confirm { color: var(--stamp); }
+  .step-btn, .remove-btn { min-width: 32px; min-height: 32px; border: 0; background: transparent; }
 </style>

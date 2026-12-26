@@ -61,7 +61,7 @@
       <p class="page-sub">{dateLabel()} · 早餐一项，午晚餐各四类食材</p>
     </div>
     <div class="head-actions">
-      <button class="btn btn-ink" type="button" on:click={redraw}><Icon name="refresh" size={16} />再抽一次</button>
+      <button class="btn btn-ghost" type="button" on:click={redraw}><Icon name="refresh" size={16} />再抽一次</button>
       {#if oneDay}
         <button class="btn btn-accent" type="button" on:click={addWholeDayToPlan}>
           {#if savedDay}<Icon name="check" size={16} />已加入今日搭配{:else}<Icon name="plus" size={16} />整天加入今日搭配{/if}

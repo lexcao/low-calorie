@@ -179,7 +179,7 @@
             <strong>还没有设定热量目标</strong>
             <p>设定目标后这里会计算当日热量与蛋白质缺口。</p>
             <div class="guide-links">
-              <a class="btn btn-ink btn-sm" href="/#/targets"><Icon name="calculator" size={15} />去热量目标计算器</a>
+              <a class="btn btn-ghost btn-sm" href="/#/targets"><Icon name="calculator" size={15} />去热量目标计算器</a>
               <a class="btn btn-sm" href="/#/plan"><Icon name="utensils" size={15} />去今日搭配设置预算</a>
             </div>
             <p class="no-target-sum nums">当天已记录 {totals.calories} kcal · 蛋白质 {totals.protein} g</p>
@@ -224,7 +224,7 @@
                   <button type="button" class="step-btn" aria-label={'减少 ' + e.name + ' 份数'} on:click={() => portion(e.id, -0.5)}><Icon name="minus" size={14} /></button>
                   <span class="servings nums">×{e.servings}</span>
                   <button type="button" class="step-btn" aria-label={'增加 ' + e.name + ' 份数'} on:click={() => portion(e.id, 0.5)}><Icon name="plus" size={14} /></button>
-                  <button type="button" class="btn btn-sm" class:btn-danger={deleting === e.id} class:btn-ghost={deleting !== e.id} on:click={() => remove(e.id)}><Icon name="trash" size={14} />{deleting === e.id ? '确认删除' : '删除'}</button>
+                  <button type="button" class="btn btn-sm" class:delete-confirm={deleting === e.id} class:btn-ghost={deleting !== e.id} on:click={() => remove(e.id)}><Icon name="trash" size={14} />{deleting === e.id ? '确认删除' : '删除'}</button>
                   {#if deleting === e.id}<button type="button" class="btn btn-ghost btn-sm" on:click={() => deleting = ''}>取消</button>{/if}
                 </div>
               </div>
@@ -815,4 +815,7 @@
     .cal-day .st { font-size: 0.6rem; }
     text { font-size: 14px; }
   }
+
+
+  .delete-confirm { color: var(--stamp); }
 </style>

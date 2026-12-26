@@ -130,7 +130,7 @@
             <button
               type="button"
               class="btn btn-sm"
-              class:btn-ink={state.target === preset}
+              class:is-active={state.target === preset}
               aria-pressed={state.target === preset}
               on:click={() => setTarget(preset)}
             >{preset}</button>
@@ -460,4 +460,12 @@
   }
   .shop-item small { margin-left: 0.4rem; color: var(--ink-muted); font-size: 0.78rem; }
   .shop-item.is-bought span { text-decoration: line-through; opacity: 0.5; }
+
+
+  .mini-btn, .dish-select { min-height: 32px; border: 0; background: transparent; }
+  .dish-select { appearance: none; -webkit-appearance: none; padding: 0.12rem 0; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 5px; }
+  .dish-select:hover:not(:disabled) { color: var(--ink); text-decoration-color: currentColor; }
+  .dish-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .mini-btn:hover:not(:disabled) { color: var(--ink); }
+  .mini-btn.is-locked { color: var(--accent-ink); background: transparent; font-weight: 700; }
 </style>
