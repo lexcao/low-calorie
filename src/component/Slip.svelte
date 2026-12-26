@@ -1,4 +1,6 @@
 <script>
+  import Icon from "./Icon.svelte";
+  const slotIcon = { "早餐": "sunrise", "午餐": "sun", "晚餐": "moon", "加餐": "apple" };
   export let i = 0;
   export let day = "";
   export let today = false;
@@ -14,7 +16,7 @@
   {/if}
   {#each lines as line}
     <p class="slip-row">
-      <span class="slip-label">{line.label}</span>
+      <span class="slip-label with-ico">{#if slotIcon[line.label]}<Icon name={slotIcon[line.label]} size={15} />{/if}{line.label}</span>
       <span class="slip-food">{line.text}</span>
     </p>
   {/each}

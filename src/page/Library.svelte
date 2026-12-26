@@ -1,6 +1,7 @@
 <script>
   import { onMount, tick } from 'svelte';
   import TopBar from '../component/TopBar.svelte';
+  import Icon from '../component/Icon.svelte';
   import { AVOID_GROUPS, loadAvoid } from '../helper/avoid.mjs';
   import { DISH_CATEGORIES, loadDishes, saveDishes, upsertDish, deleteDish, dishConflicts } from '../helper/dishes.mjs';
   import { MEAL_SLOTS, addEntryToPlan, loadPlanFromStorage, savePlanToStorage } from '../helper/planner.mjs';
@@ -8,7 +9,7 @@
   const known = [...new Set(AVOID_GROUPS.flatMap(g => g.items))];
   const empty = () => ({ name: '', category: '家常菜', calories: '', protein: '', carbs: '', fat: '', ingredients: [] });
   let nameInput;
-  let form = empty(), other = '', dishes = [], avoid = [], error = '', message = '', slot = 'lunch', deleting = '';
+  let form = empty(), other = '', dishes = [], avoid = [], error = '', message = '', slot = 'lunch', deleting = '', openDish = '', formOpen = false;
 
   onMount(() => {
     dishes = loadDishes(localStorage);
@@ -24,12 +25,16 @@
     other = '';
     error = '';
     message = '菜品已保存。';
+    formOpen = false;
   }
 
   async function edit(d) {
+    openDish = '';
+    deleting = '';
     form = { ...d, ingredients: d.ingredients.filter(x => known.includes(x)) };
     other = d.ingredients.filter(x => !known.includes(x)).join('、');
     error = '';
+    formOpen = true;
     await tick();
     nameInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
     nameInput.focus({ preventScroll: true });
@@ -41,6 +46,7 @@
     if (saveDishes(localStorage, next)) {
       dishes = next;
       deleting = '';
+      openDish = '';
       message = '菜品已删除。';
     } else {
       error = '删除失败，请检查浏览器存储设置。';
@@ -60,18 +66,19 @@
   <div class="page-head">
     <div>
       <h2 class="page-title">我的菜品库</h2>
-      <p class="page-sub">把常吃的减脂菜存进菜品库，可在抽签、今日搭配、饮食打卡和一周餐单中复用。</p>
     </div>
     <span class="count-tag nums">已存 {dishes.length} 道</span>
   </div>
 
-  <div class="lib-grid">
-    <section class="panel" aria-label="新增或编辑菜品">
+    {#if !formOpen && !form.id}
+      <p class="lib-new"><button type="button" class="btn btn-ghost btn-sm" aria-expanded="false" on:click={async () => { formOpen = true; await tick(); nameInput && nameInput.focus(); }}><Icon name="plus" size={15} />新增菜品</button></p>
+    {/if}
+  <div class="lib-grid" class:is-single={!formOpen && !form.id}>
+    {#if formOpen || form.id}
+    <section class="panel lib-form" aria-label="新增或编辑菜品">
       <div class="panel-head">
-        <h3>{form.id ? '编辑菜品' : '新增菜品'}</h3>
-        {#if form.id}
-          <button class="btn btn-ghost btn-sm" type="button" on:click={() => { form = empty(); other = ''; }}>取消编辑</button>
-        {/if}
+        <h3 class="with-ico"><Icon name={form.id ? "pencil" : "plus"} size={17} />{form.id ? '编辑菜品' : '新增菜品'}</h3>
+        <button class="btn btn-ghost btn-sm" type="button" on:click={() => { form = empty(); other = ''; error = ''; formOpen = false; }}>{form.id ? '取消编辑' : '收起'}</button>
       </div>
 
       <form on:submit|preventDefault={submit}>
@@ -126,14 +133,15 @@
         {/if}
 
         <div class="form-foot">
-          <button class="btn btn-ink" type="submit">保存菜品</button>
+          <button class="btn btn-ink" type="submit"><Icon name="check" size={16} />保存菜品</button>
         </div>
       </form>
     </section>
+    {/if}
 
     <section class="panel" aria-label="已保存的菜品列表">
       <div class="panel-head">
-        <h3>已保存的菜</h3>
+        <h3 class="with-ico"><Icon name="book" size={17} />已保存的菜</h3>
         <label class="slot-inline">
           <span>加入餐次</span>
           <select class="field-select" bind:value={slot}>
@@ -159,21 +167,25 @@
               <div class="dish-top">
                 <div class="dish-name">
                   <strong>{dish.name}</strong>
-                  <span class="cat-tag">{dish.category}</span>
                 </div>
                 <span class="dish-kcal nums">{dish.calories} kcal</span>
               </div>
-              <p class="dish-meta nums">蛋白 {dish.protein}g · 碳水 {dish.carbs}g · 脂肪 {dish.fat}g</p>
-              <p class="dish-ing">主要食材：{dish.ingredients.join('、') || '未填写'}</p>
+              {#if openDish === dish.id}
+                <p class="dish-meta nums">蛋白 {dish.protein}g · 碳水 {dish.carbs}g · 脂肪 {dish.fat}g</p>
+                <p class="dish-ing">主要食材：{dish.ingredients.join('、') || '未填写'}</p>
+              {/if}
               {#if dishConflicts(dish, avoid).length}
                 <p class="dish-conflict">含忌口：{dishConflicts(dish, avoid).join('、')}</p>
               {/if}
               <div class="dish-acts">
-                <button class="btn btn-accent btn-sm" type="button" disabled={dishConflicts(dish, avoid).length > 0} on:click={() => add(dish)}>加入今日搭配</button>
-                <button class="btn btn-ghost btn-sm" type="button" on:click={() => edit(dish)}>编辑</button>
-                <button class="btn btn-danger btn-sm" type="button" on:click={() => remove(dish.id)}>{deleting === dish.id ? '确认删除' : '删除'}</button>
+                <button class="btn btn-ghost btn-sm" type="button" disabled={dishConflicts(dish, avoid).length > 0} on:click={() => add(dish)}><Icon name="plus" size={14} />加入今日搭配</button>
+                <button class="btn btn-ghost btn-sm" type="button" aria-expanded={openDish === dish.id} aria-label={dish.name + '更多操作'} on:click={() => { openDish = openDish === dish.id ? '' : dish.id; deleting = ''; }}>更多</button>
+                {#if openDish === dish.id}
+                <button class="btn btn-ghost btn-sm" type="button" on:click={() => edit(dish)}><Icon name="pencil" size={14} />编辑</button>
+                <button class="btn btn-ghost btn-sm" class:delete-confirm={deleting === dish.id} type="button" on:click={() => remove(dish.id)}><Icon name="trash" size={14} />{deleting === dish.id ? '确认删除' : '删除'}</button>
                 {#if deleting === dish.id}
                   <button class="btn btn-ghost btn-sm" type="button" on:click={() => deleting = ''}>取消</button>
+                {/if}
                 {/if}
               </div>
             </article>
@@ -365,4 +377,13 @@
     gap: 0.45rem;
     margin-top: 0.6rem;
   }
+
+
+  .delete-confirm { color: var(--stamp); }
+  .lib-new { margin: 0 0 1.4rem; }
+  .lib-form { margin-bottom: 2rem; animation: fold-in 180ms var(--ease); }
+  @keyframes fold-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .lib-form { animation: none; } }
+  .dish-meta, .dish-ing { animation: fold-in 180ms var(--ease); }
+  .lib-grid.is-single { grid-template-columns: 1fr !important; max-width: 40rem; }
 </style>

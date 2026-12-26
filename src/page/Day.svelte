@@ -11,7 +11,7 @@
     savePlanToStorage,
   } from "../helper/planner.mjs";
   import TopBar from "../component/TopBar.svelte";
-  import Sticks from "../component/Sticks.svelte";
+  import Icon from '../component/Icon.svelte';
   import Slip from "../component/Slip.svelte";
 
   let oneDay = null;
@@ -61,10 +61,10 @@
       <p class="page-sub">{dateLabel()} · 早餐一项，午晚餐各四类食材</p>
     </div>
     <div class="head-actions">
-      <button class="btn btn-ink" type="button" on:click={redraw}>再抽一次</button>
+      <button class="btn btn-ghost" type="button" on:click={redraw}><Icon name="refresh" size={16} />再抽一次</button>
       {#if oneDay}
         <button class="btn btn-accent" type="button" on:click={addWholeDayToPlan}>
-          {savedDay ? "✓ 已加入今日搭配" : "＋ 整天加入今日搭配"}
+          {#if savedDay}<Icon name="check" size={16} />已加入今日搭配{:else}<Icon name="plus" size={16} />整天加入今日搭配{/if}
         </button>
       {/if}
     </div>
@@ -78,7 +78,6 @@
       {#if oneDay}
         {#key token}
           <div class="ritual" style="margin-top: 0;">
-            <Sticks />
             <div class="slips" aria-live="polite">
               <Slip i={0} today={true} lines={[{ label: "早餐", text: oneDay.breakfast }]} />
               <Slip i={1} lines={[{ label: "午餐", text: mealText(oneDay.lunch) }]} />
@@ -89,7 +88,7 @@
       {/if}
       {#if savedDay}
         <p class="banner banner-ok" style="margin-top: 1rem;">
-          已写入今日三餐清单 · <a href="/#/plan" style="color: inherit; font-weight: 700;">前往查看热量与营养预算 →</a>
+          已写入今日三餐清单 · <a href="/#/plan" style="color: inherit; font-weight: 700;">前往查看热量与营养预算</a>
         </p>
       {/if}
     </section>
