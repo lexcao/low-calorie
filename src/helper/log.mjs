@@ -226,17 +226,17 @@ export function checkInFromPlan(log, plan, dateKey) {
 
 export function checkInFromWeeklyDay(log, day, dateKey) {
   const entries = dayEntries(log, dateKey);
-  const seen = new Set(entries.map(e => e.planEntryId).filter(Boolean));
+  const seen = new Set(entries.filter(e => e.source === 'weekly').map(e => e.slot));
   const meals = ['breakfast', 'lunch', 'dinner'].filter(slot => day?.meals?.[slot]);
   const next = [...entries];
   let added = 0, skipped = 0;
   for (const slot of meals) {
     const meal = day.meals[slot];
     const planEntryId = `weekly:${slot}:${meal.id}`;
-    if (seen.has(planEntryId)) { skipped++; continue; }
+    if (seen.has(slot)) { skipped++; continue; }
     const result = normalizeEntry({ ...meal, id: newId(), slot, servings: 1, source: 'weekly', planEntryId }, false, '');
     if (!result.ok) { skipped++; continue; }
-    next.push(result.item); seen.add(planEntryId); added++;
+    next.push(result.item); seen.add(slot); added++;
   }
   return { log: putDay(log, dateKey, next), added, skipped, total: meals.length };
 }
