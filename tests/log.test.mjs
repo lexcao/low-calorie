@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createEmptyPlan, addEntryToPlan, serializePlan, TARGET_STORAGE_KEY, STORAGE_KEY_PREFIX } from '../src/helper/planner.mjs';
 import {
   LOG_KEY, emptyLog, loadLog, saveLog, summarizeEntries, resolveTarget, computeGap, dayStatus, buildTrend,
-  checkInFromPlan, addLogEntry, addCustomToLog, addDishToLog, removeLogEntry, exportLog, validateImport, mergeLogs,
+  checkInFromPlan, checkInFromWeeklyDay, addLogEntry, addCustomToLog, addDishToLog, removeLogEntry, exportLog, validateImport, mergeLogs,
   lastNDays, isDateKey, dayEntries,
 } from '../src/helper/log.mjs';
 
@@ -165,4 +165,25 @@ test('手填校验与菜品库忌口拦截', () => {
   assert.match(blocked.error, /含忌口：虾/);
   const allowed = addDishToLog(emptyLog(), '2026-12-25', dish, 'lunch', ['牛肉']);
   assert.equal(allowed.ok, true);
+});
+
+
+test('一周餐单按日期、餐次和餐食去重，只记已安排的餐', () => {
+  const meal = food('餐食', 230, 12, { id: 'same', carbs: 22, fat: 5 });
+  const day = { meals: { lunch: meal, dinner: meal } };
+  const first = checkInFromWeeklyDay(emptyLog(), day, '2026-12-30');
+  assert.deepEqual([first.added, first.skipped, first.total], [2, 0, 2]);
+  const entries = dayEntries(first.log, '2026-12-30');
+  assert.deepEqual(entries.map(e => e.planEntryId), ['weekly:lunch:same', 'weekly:dinner:same']);
+  assert.deepEqual(entries.map(e => e.slot), ['lunch', 'dinner']);
+  assert.equal(entries[0].source, 'weekly');
+  assert.equal(entries[0].servings, 1);
+  assert.deepEqual([entries[0].calories, entries[0].protein, entries[0].carbs, entries[0].fat], [230, 12, 22, 5]);
+  const repeat = checkInFromWeeklyDay(first.log, day, '2026-12-30');
+  assert.deepEqual([repeat.added, repeat.skipped], [0, 2]);
+  const otherDate = checkInFromWeeklyDay(repeat.log, day, '2026-12-31');
+  assert.equal(otherDate.added, 2);
+  const changed = checkInFromWeeklyDay(otherDate.log, { meals: { lunch: { ...meal, id: 'new' }, dinner: meal } }, '2026-12-30');
+  assert.deepEqual([changed.added, changed.skipped], [1, 1]);
+  assert.equal(checkInFromWeeklyDay(changed.log, { meals: {} }, '2026-12-30').total, 0);
 });

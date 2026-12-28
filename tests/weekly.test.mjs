@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createWeekly, generateWeek, replaceMeal, toggleLock, toggleChecked, shoppingList, serializeWeekly, deserializeWeekly } from '../src/helper/weekly.mjs';
+import { createWeekly, generateWeek, replaceMeal, toggleLock, toggleChecked, shoppingList, serializeWeekly, deserializeWeekly, weeklyDayDate } from '../src/helper/weekly.mjs';
 import { computeTotals } from '../src/helper/planner.mjs';
 const random = () => 0.42;
 test('生成完整三餐且每日不超上限，无法满足时说明原因', () => {
@@ -80,4 +80,18 @@ test('未知系统食材仍归调味，自定义菜的未知食材归其它', ()
   assert.equal(list.find(x => x.name === '系统未知食材').category, '调味');
   assert.equal(list.find(x => x.name === '自定义未知食材').category, '其它');
   assert.equal(list.find(x => x.name === '黄瓜').category, '蔬菜');
+});
+
+
+test('起始日对应七天，旧餐单缺失起始日仍保留餐次', () => {
+  const old = generateWeek(createWeekly(), random);
+  const loaded = deserializeWeekly(serializeWeekly(old));
+  assert.equal(loaded.startDate, undefined);
+  assert.equal(loaded.days[0].meals.lunch.id, old.days[0].meals.lunch.id);
+  assert.equal(weeklyDayDate(loaded, 0, '2026-12-29'), '2026-12-29');
+  assert.equal(weeklyDayDate(loaded, 6, '2026-12-29'), '2027-01-04');
+  loaded.startDate = '2024-02-28';
+  const restored = deserializeWeekly(serializeWeekly(loaded));
+  assert.equal(weeklyDayDate(restored, 1, '2026-12-29'), '2024-02-29');
+  assert.equal(weeklyDayDate(restored, 2, '2026-12-29'), '2024-03-01');
 });

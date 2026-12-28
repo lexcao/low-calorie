@@ -1,7 +1,8 @@
 import { validateDish } from './dishes.mjs';
 import { normalizeAvoid, mealConflicts } from './avoid.mjs';
 import { breakfast, carbohydrate, cooking, fruit, meat, vegetable } from './data.mjs';
-import { FOOD_LIBRARY, buildDrawnMealFood, clampCalorieTarget, computeTotals } from './planner.mjs';
+import { FOOD_LIBRARY, buildDrawnMealFood, clampCalorieTarget, computeTotals, formatDateKey } from './planner.mjs';
+import { isDateKey, shiftDateKey } from './dates.mjs';
 
 export const WEEKLY_KEY = 'sancan_weekly_plan_v1';
 export const SLOTS = ['breakfast', 'lunch', 'dinner'];
@@ -43,6 +44,9 @@ function choose(pool, preference, used, random, exclude) {
     eligible = eligible.slice(0, Math.max(1, Math.ceil(eligible.length * 0.25)));
   }
   return { ...eligible[Math.min(eligible.length - 1, Math.floor(Math.max(0, random()) * eligible.length))], locked: false };
+}
+export function weeklyDayDate(state, index, today = formatDateKey()) {
+  return shiftDateKey(isDateKey(state?.startDate) ? state.startDate : today, index);
 }
 export function createWeekly(target = 1500) {
   return { version: 1, target: clampCalorieTarget(target), preference: 'any', days: Array.from({length: 7}, () => ({ meals: {}, error: '' })), checked: {} };
@@ -136,6 +140,6 @@ export function deserializeWeekly(raw, fallback = 1500) {
       }
       return { meals, error: typeof day.error === 'string' ? day.error.slice(0, 200) : '' };
     });
-    return { version: 1, target: clampCalorieTarget(data.target), preference: data.preference, days, checked: Object.fromEntries(Object.entries(data.checked).filter(([,v]) => v === true)) };
+    return { version: 1, ...(isDateKey(data.startDate) ? { startDate: data.startDate } : {}), target: clampCalorieTarget(data.target), preference: data.preference, days, checked: Object.fromEntries(Object.entries(data.checked).filter(([,v]) => v === true)) };
   } catch { return createWeekly(fallback); }
 }

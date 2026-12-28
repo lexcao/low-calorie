@@ -1,5 +1,6 @@
 <script>
   import { onMount } from 'svelte';
+  import { querystring } from 'svelte-spa-router';
   import TopBar from '../component/TopBar.svelte';
   import Icon from '../component/Icon.svelte';
   import { MEAL_SLOTS, formatDateKey, loadPlanFromStorage } from '../helper/planner.mjs';
@@ -8,7 +9,7 @@
   import {
     RULE_TEXT, TAKEOUT_HOME_FOODS, loadLog, saveLog, dayEntries, summarizeEntries, resolveTarget, computeGap,
     buildTrend, addLogEntry, addCustomToLog, addDishToLog, removeLogEntry, changeServings, checkInFromPlan,
-    exportLog, exportFileName, validateImport, mergeLogs, countLog, lastNDays, weekdayLabel, shiftDateKey,
+    exportLog, exportFileName, validateImport, mergeLogs, countLog, lastNDays, weekdayLabel, shiftDateKey, isDateKey,
   } from '../helper/log.mjs';
 
   const todayKey = formatDateKey();
@@ -31,7 +32,11 @@
     plan = loadPlanFromStorage(localStorage, todayKey);
     tick++;
   };
-  onMount(() => { log = loadLog(localStorage); reloadContext(); });
+  onMount(() => {
+    const date = new URLSearchParams($querystring || '').get('date');
+    if (isDateKey(date)) selected = date;
+    log = loadLog(localStorage); reloadContext();
+  });
 
   function persist(next, okMessage) {
     if (!saveLog(localStorage, next)) { error = '保存失败，请检查浏览器存储设置。'; return false; }

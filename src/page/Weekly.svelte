@@ -6,10 +6,13 @@
   import { mealConflicts, loadAvoid } from '../helper/avoid.mjs';
   import TopBar from '../component/TopBar.svelte';
   import Icon from '../component/Icon.svelte';
-  import { CALORIE_PRESETS, TARGET_STORAGE_KEY, clampCalorieTarget, computeTotals } from '../helper/planner.mjs';
-  import { WEEKLY_KEY, SLOTS, createWeekly, deserializeWeekly, serializeWeekly, generateWeek, replaceMeal, toggleLock, toggleChecked, shoppingList } from '../helper/weekly.mjs';
+  import { CALORIE_PRESETS, TARGET_STORAGE_KEY, clampCalorieTarget, computeTotals, formatDateKey } from '../helper/planner.mjs';
+  import { WEEKLY_KEY, SLOTS, createWeekly, deserializeWeekly, serializeWeekly, generateWeek, replaceMeal, toggleLock, toggleChecked, shoppingList, weeklyDayDate } from '../helper/weekly.mjs';
+
+  import { loadLog, saveLog, checkInFromWeeklyDay } from '../helper/log.mjs';
 
   let dishes = [], synced = null;
+  let checkFeedback = {};
   let state = createWeekly();
   let avoid = [];
   let targetInput = '1500';
@@ -56,7 +59,27 @@
 
   function generate() {
     message = '';
-    save(generateWeek(state, Math.random, avoid));
+    checkFeedback = {};
+    save(generateWeek({ ...state, startDate: formatDateKey() }, Math.random, avoid));
+  }
+
+  function checkIn(i) {
+    const startDate = state.startDate || formatDateKey();
+    if (!state.startDate) {
+      try { localStorage.setItem(WEEKLY_KEY, serializeWeekly({ ...state, startDate })); }
+      catch { checkFeedback = { ...checkFeedback, [i]: '保存失败，请检查浏览器存储设置。' }; return; }
+      state = { ...state, startDate };
+    }
+    const date = weeklyDayDate(state, i);
+    const result = checkInFromWeeklyDay(loadLog(localStorage), state.days[i], date);
+    if (!saveLog(localStorage, result.log)) {
+      checkFeedback = { ...checkFeedback, [i]: '保存失败，请检查浏览器存储设置。' };
+      return;
+    }
+    const text = !result.added && result.skipped
+      ? `这一天的 ${result.skipped} 项都已打卡，没有重复计入。`
+      : `已打卡 ${result.added} 项${result.skipped ? `，跳过 ${result.skipped} 项已记录的` : ''}。`;
+    checkFeedback = { ...checkFeedback, [i]: text };
   }
 
   function changeMeal(i, slot) {
@@ -274,6 +297,10 @@
               {/if}
             </div>
           {/each}
+          {#if SLOTS.some(slot => day.meals[slot])}
+            <button type="button" class="check-in" on:click={() => checkIn(i)}>记入 {weeklyDayDate(state, i).slice(5).replace('-', '/')} 的饮食打卡</button>
+            <p class="check-feedback" aria-live="polite">{checkFeedback[i] || ''}{#if checkFeedback[i] && !checkFeedback[i].startsWith('保存失败')} <a class="check-link" href={'/#/log?date=' + weeklyDayDate(state, i)}>查看这一天的打卡</a>{/if}</p>
+          {/if}
         </div>
         {/if}
 
@@ -330,6 +357,11 @@
 </main>
 
 <style>
+  .check-in, .check-link { margin-left: 0.5rem; border: 0; background: transparent; padding: 0; color: var(--ink-muted); font: inherit; font-size: 0.82rem; cursor: pointer; }
+  .check-in { margin-top: 0.5rem; }
+  .check-feedback { margin: 0.3rem 0 0; color: var(--ink-muted); font-size: 0.82rem; }
+  .check-feedback:empty { margin: 0; }
+
   .head-stats {
     display: flex;
     gap: 1rem;
