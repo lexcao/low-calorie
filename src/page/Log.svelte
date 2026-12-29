@@ -1,5 +1,5 @@
 <script>
-  import { onMount } from 'svelte';
+  import { onMount, tick as nextTick } from 'svelte';
   import { querystring } from 'svelte-spa-router';
   import TopBar from '../component/TopBar.svelte';
   import Icon from '../component/Icon.svelte';
@@ -8,12 +8,14 @@
   import { loadAvoid } from '../helper/avoid.mjs';
   import {
     RULE_TEXT, TAKEOUT_HOME_FOODS, loadLog, saveLog, dayEntries, summarizeEntries, resolveTarget, computeGap,
-    findRepeatSourceDate, repeatPreviousDay, buildTrend, addLogEntry, addCustomToLog, addDishToLog, removeLogEntry, changeServings, checkInFromPlan,
+    findRepeatSourceDate, repeatPreviousDay, buildTrend, buildWeightTrend, getDayWeight, setDayWeight, addLogEntry, addCustomToLog, addDishToLog, removeLogEntry, changeServings, checkInFromPlan,
     exportLog, exportFileName, validateImport, mergeLogs, countLog, lastNDays, weekdayLabel, shiftDateKey, isDateKey,
   } from '../helper/log.mjs';
 
   const todayKey = formatDateKey();
-  let log = { version: 1, days: {} };
+  let log = { version: 1, days: {}, weights: {} };
+  let editingWeight = false, weightInput = '', weightError = '', weightField;
+  let weightWindow = 7;
   let dishes = [], avoid = [], plan = { entries: [] };
   let selected = todayKey;
   let repeatSlot = '';
@@ -57,6 +59,9 @@
   $: target = (tick, typeof localStorage !== 'undefined' ? resolveTarget(localStorage, selected, todayKey) : { hasTarget: false });
   $: gap = computeGap(totals, target);
   $: trend = (tick, log, typeof localStorage !== 'undefined' ? buildTrend(localStorage, log, todayKey) : { days: [], metDays: 0, loggedDays: 0 });
+  $: dayWeight = getDayWeight(log, selected);
+  $: weightTrend = (tick, log, weightWindow, typeof localStorage !== 'undefined' ? buildWeightTrend(localStorage, log, todayKey, weightWindow) : { points: [], startWeight: null, latestWeight: null, changeText: null, avgCalories: null, loggedDays: 0, metDays: 0 });
+  $: weightChart = makeWeightChart(weightTrend.points, weightWindow);
   $: days7 = lastNDays(todayKey);
   $: planLogged = new Set(entries.map(e => e.planEntryId).filter(Boolean));
   $: planPending = selected === todayKey ? (plan.entries || []).filter(e => !planLogged.has(e.id)).length : 0;
@@ -89,7 +94,26 @@
   function addManual() { const r = addCustomToLog(log, selected, manual); if (!r.ok) { error = r.error; return; } if (persist(r.log, '已记录 ' + r.entry.name + '。')) manual = { name: '', slot: manual.slot, calories: '', protein: '', carbs: '', fat: '', servings: 1 }; }
   function remove(id) { if (deleting !== id) { deleting = id; return; } if (persist(removeLogEntry(log, selected, id), '已删除这条记录。')) deleting = ''; }
   function portion(id, delta) { persist(changeServings(log, selected, id, delta)); }
-  function pick(dateKey) { if (selected !== dateKey) repeatSlot = ''; selected = dateKey; message = ''; error = ''; deleting = ''; }
+  function pick(dateKey) { if (selected !== dateKey) { repeatSlot = ''; editingWeight = false; weightError = ''; } selected = dateKey; message = ''; error = ''; deleting = ''; }
+
+  async function editWeight() {
+    weightInput = dayWeight === null ? '' : dayWeight.toFixed(1);
+    weightError = ''; editingWeight = true;
+    await nextTick(); weightField?.focus();
+  }
+  function saveWeight(value = weightInput) {
+    const result = setDayWeight(log, selected, value);
+    if (!result.ok) { weightError = result.error; return; }
+    if (persist(result.log)) { editingWeight = false; weightError = ''; }
+    else weightError = '保存失败，请检查浏览器存储设置。';
+  }
+  function makeWeightChart(points, n) {
+    if (!points.length) return [];
+    const values = points.map(p => p.weight), min = Math.min(...values), max = Math.max(...values);
+    const padding = Math.max((max - min) * 0.2, 0.5);
+    const dates = lastNDays(todayKey, n);
+    return points.map(p => ({ ...p, x: 35 + dates.indexOf(p.dateKey) * 450 / (n - 1), y: 20 + (max + padding - p.weight) / (max - min + 2 * padding) * 110 }));
+  }
 
   function download() {
     const blob = new Blob([exportLog(log)], { type: 'application/json' });
@@ -108,7 +132,7 @@
     event.target.value = '';
     if (!r.ok) { error = r.error; return; }
     error = '';
-    if (savedCount.entries > 0) { pending = { log: r.log, counts: r.counts, name: file.name }; message = ''; return; }
+    if (savedCount.entries > 0 || Object.keys(log.weights || {}).length > 0) { pending = { log: r.log, counts: r.counts, name: file.name }; message = ''; return; }
     persist(r.log, '已恢复 ' + r.counts.days + ' 天、' + r.counts.entries + ' 条打卡记录。');
   }
   function applyPending(mode) {
@@ -196,6 +220,20 @@
           <button type="button" class="btn btn-accent" on:click={oneClick}><Icon name="clipboard" size={17} />从今日搭配一键打卡</button>
         </div>
       {/if}
+
+      <div class="weight-entry">
+        {#if editingWeight}
+          <form on:submit|preventDefault={() => saveWeight()}>
+            <label for="day-weight">体重</label>
+            <input id="day-weight" bind:this={weightField} bind:value={weightInput} inputmode="decimal" autocomplete="off" aria-describedby={weightError ? 'weight-error' : undefined} on:keydown={(event) => { if (event.key === 'Escape') { editingWeight = false; weightError = ''; } }} />
+            <span>kg</span>
+            {#if dayWeight !== null}<button type="button" on:click={() => saveWeight('')}>清空</button>{/if}
+          </form>
+          {#if weightError}<p id="weight-error" role="alert">{weightError}</p>{/if}
+        {:else}
+          <button type="button" on:click={editWeight}>{dayWeight === null ? '记录体重' : '体重 ' + dayWeight.toFixed(1) + ' kg'}</button>
+        {/if}
+      </div>
 
       {#if repeatSourceDate}
         <div class="repeat-action">
@@ -400,6 +438,29 @@
       </div>
     </div>
 
+    <section class="weight-trend" aria-label="体重与热量趋势">
+      <h4>体重与热量</h4>
+      <div class="weight-tabs" aria-label="趋势时间范围">
+        {#each [7, 30] as n}<button type="button" class:active={weightWindow === n} aria-pressed={weightWindow === n} on:click={() => weightWindow = n}>近 {n} 天</button>{/each}
+      </div>
+      {#if weightChart.length}
+        <svg viewBox="0 0 520 165" role="img" aria-label={'近 ' + weightWindow + ' 天体重趋势'}>
+          {#if weightChart.length > 1}<polyline points={weightChart.map(p => p.x + ',' + p.y).join(' ')} class="weight-line" />{/if}
+          {#each weightChart as point, i}
+            <circle cx={point.x} cy={point.y} r="3" class="weight-dot" />
+            {#if i === 0 || (i === weightChart.length - 1 && point.x - weightChart[0].x > 45)}<text x={point.x} y={point.y - 9} class="val">{point.weight.toFixed(1)}</text>{/if}
+          {/each}
+          <text x="35" y="157" class="lbl" text-anchor="start">{fmtDay(lastNDays(todayKey, weightWindow)[0])}</text>
+          <text x="485" y="157" class="lbl" text-anchor="end">{fmtDay(todayKey)}</text>
+        </svg>
+      {:else}<p class="weight-hint">这个时间范围还没有体重记录。</p>{/if}
+      <div class="weight-summary nums">
+        <p>体重变化：{weightTrend.changeText === null ? (weightTrend.startWeight === null ? '暂无记录' : '再记录一次即可查看变化') : weightTrend.startWeight.toFixed(1) + ' → ' + weightTrend.latestWeight.toFixed(1) + ' kg（' + weightTrend.changeText + '）'}</p>
+        <p>同期日均热量：{weightTrend.avgCalories === null ? '暂无饮食记录' : weightTrend.avgCalories + ' kcal'}</p>
+        <p>达标 {weightTrend.metDays} 天 / 记录 {weightTrend.loggedDays} 天</p>
+      </div>
+    </section>
+
     <details class="table-more">
       <summary>按日期查看明细表</summary>
     <div class="table-wrap">
@@ -430,7 +491,7 @@
     <summary>导出与恢复</summary>
     <div class="io-row">
       <div>
-        <p class="io-sub nums">仅含饮食打卡记录（当前 {savedCount.days} 天 · {savedCount.entries} 条），不含目标与菜品库。</p>
+        <p class="io-sub nums">包含饮食打卡与体重记录（当前 {savedCount.days} 天 · {savedCount.entries} 条），不含目标与菜品库。</p>
       </div>
       <div class="io-actions">
         <button type="button" class="btn btn-sm" on:click={download}><Icon name="download" size={15} />导出 JSON</button>
@@ -456,6 +517,23 @@
 </main>
 
 <style>
+  .weight-entry { margin-top: 0.7rem; color: var(--ink-muted); font-size: 0.84rem; }
+  .weight-entry form { display: flex; align-items: baseline; gap: 0.4rem; }
+  .weight-entry button, .weight-tabs button { padding: 0.3rem 0; border: 0; background: transparent; color: var(--ink-muted); font: inherit; cursor: pointer; }
+  .weight-entry button:hover, .weight-tabs button:hover, .weight-tabs button.active { color: var(--ink); }
+  .weight-entry input { width: 4.5rem; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink); font: inherit; }
+  .weight-entry p { margin: 0.2rem 0 0; color: var(--stamp); }
+  .weight-trend { margin-top: 2rem; }
+  .weight-trend h4 { margin: 0; font-size: 0.95rem; }
+  .weight-tabs { display: flex; gap: 1rem; margin: 0.4rem 0; font-size: 0.84rem; }
+  .weight-tabs button.active { text-decoration: underline; text-underline-offset: 5px; }
+  .weight-trend svg { display: block; width: 100%; max-width: 36rem; height: auto; }
+  .weight-trend svg .lbl { fill: var(--ink-muted); font-size: 11px; }
+  .weight-line { fill: none; stroke: var(--accent); stroke-width: 2; }
+  .weight-dot { fill: var(--accent); }
+  .weight-hint, .weight-summary { color: var(--ink-muted); font-size: 0.84rem; }
+  .weight-summary { display: flex; flex-wrap: wrap; gap: 0.2rem 1.5rem; }
+  .weight-summary p { margin: 0.25rem 0; }
   .date-strip {
     display: inline-flex;
     flex-wrap: wrap;

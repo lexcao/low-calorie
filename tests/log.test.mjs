@@ -4,7 +4,7 @@ import { createEmptyPlan, addEntryToPlan, serializePlan, TARGET_STORAGE_KEY, STO
 import {
   LOG_KEY, emptyLog, loadLog, saveLog, summarizeEntries, resolveTarget, computeGap, dayStatus, buildTrend,
   checkInFromPlan, checkInFromWeeklyDay, addLogEntry, addCustomToLog, addDishToLog, removeLogEntry, exportLog, validateImport, mergeLogs,
-  lastNDays, isDateKey, dayEntries, findRepeatSourceDate, repeatPreviousDay,
+  lastNDays, isDateKey, dayEntries, findRepeatSourceDate, repeatPreviousDay, getDayWeight, setDayWeight, getLatestWeight, buildWeightTrend, changeServings, countLog,
 } from '../src/helper/log.mjs';
 
 function mem(init = {}) { const m = new Map(Object.entries(init)); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k), _m: m }; }
@@ -272,4 +272,74 @@ test('复记来源标识经过存储、导出导入及链式复记后仍可去�
   assert.equal(chained.entries[0].repeatSourceDate, target);
   assert.equal(chained.entries[0].repeatSourceEntryId, first.entries[0].id);
   assert.equal(repeatPreviousDay(chained.log, '2026-12-31').skipped, 1);
+});
+
+
+test('体重记录校验、修改、清空与最近日期', () => {
+  const original = emptyLog();
+  let r = setDayWeight(original, '2026-12-20', '68.46');
+  assert.equal(r.weight, 68.5); assert.deepEqual(original.weights, {});
+  let log = setDayWeight(r.log, '2026-12-29', 67).log;
+  log = setDayWeight(log, '2026-12-20', 69).log;
+  assert.equal(getDayWeight(log, '2026-12-20'), 69);
+  assert.deepEqual(getLatestWeight(log), { date: '2026-12-29', weight: 67 });
+  assert.equal(getLatestWeight(emptyLog()), null);
+  assert.deepEqual(getLatestWeight({ weights: { 'bad': 100, '2026-12-30': Infinity, '2026-12-29': 67 } }), { date: '2026-12-29', weight: 67 });
+  for (const value of [19.9, 300.1, 'abc', NaN, Infinity, true]) assert.equal(setDayWeight(log, '2026-12-29', value).ok, false);
+  assert.equal(setDayWeight(log, 'bad', 68).ok, false);
+  for (const value of ['', '  ', null, undefined]) {
+    r = setDayWeight(log, '2026-12-29', value);
+    assert.equal(r.weight, null); assert.equal(getDayWeight(r.log, '2026-12-29'), null);
+  }
+});
+
+test('体重备份兼容、校验与合并', () => {
+  const old = { kind: 'food-log', version: 1, days: {} };
+  assert.deepEqual(loadLog(mem({ [LOG_KEY]: JSON.stringify(old) })).weights, {});
+  const importedOld = validateImport(JSON.stringify(old));
+  assert.deepEqual(importedOld.log.weights, {});
+  assert.deepEqual(mergeLogs(emptyLog(), importedOld.log).log.weights, {});
+  assert.deepEqual(countLog(importedOld.log), { days: 0, entries: 0 });
+  const log = setDayWeight(emptyLog(), '2026-12-29', 68.46).log;
+  const imported = validateImport(exportLog(log));
+  assert.deepEqual(imported.log.weights, { '2026-12-29': 68.5 });
+  const other = { ...emptyLog(), weights: { '2026-12-29': 70, '2026-12-28': 71 } };
+  assert.deepEqual(mergeLogs(log, other).log.weights, { '2026-12-29': 68.5, '2026-12-28': 71 });
+  for (const weights of [[], null, { bad: 68 }, { '2026-12-29': 301 }, { '2026-12-29': 'abc' }]) {
+    const result = validateImport(JSON.stringify({ ...old, weights }));
+    assert.equal(result.ok, false); assert.match(result.error, /^恢复失败：.*已有记录未改动。$/);
+  }
+  assert.deepEqual(validateImport(JSON.stringify({ ...old, weights: { '2026-12-29': '68.46' } })).log.weights, { '2026-12-29': 68.5 });
+  assert.deepEqual(loadLog(mem({ [LOG_KEY]: JSON.stringify({ ...old, weights: { bad: 68, '2026-12-29': '68.46', '2026-12-28': 301 } }) })).weights, { '2026-12-29': 68.5 });
+});
+
+test('饮食操作和存储往返保留体重', () => {
+  let log = setDayWeight(emptyLog(), '2026-12-29', 68).log;
+  const added = addLogEntry(log, '2026-12-28', food('餐食', 200, 10), 'lunch');
+  log = changeServings(added.log, '2026-12-28', added.entry.id, 0.5);
+  log = repeatPreviousDay(log, '2026-12-29').log;
+  log = checkInFromWeeklyDay(log, { meals: { dinner: food('晚餐', 300, 20, { id: 'meal' }) } }, '2026-12-29').log;
+  log = checkInFromPlan(log, createEmptyPlan('2026-12-29'), '2026-12-29').log;
+  log = removeLogEntry(log, '2026-12-28', added.entry.id);
+  const storage = mem(); saveLog(storage, log);
+  assert.deepEqual(loadLog(storage).weights, { '2026-12-29': 68 });
+});
+
+test('体重趋势按窗口统计体重和有记录日的饮食', () => {
+  const storage = mem({ [TARGET_STORAGE_KEY]: '1600' });
+  let log = emptyLog();
+  let t = buildWeightTrend(storage, log, '2026-12-29', 7);
+  assert.deepEqual([t.points.length, t.change, t.avgCalories, t.loggedDays, t.metDays], [0, null, null, 0, 0]);
+  log = setDayWeight(log, '2026-12-29', 68.3).log;
+  t = buildWeightTrend(storage, log, '2026-12-29', 7);
+  assert.deepEqual([t.points.length, t.change], [1, null]);
+  log = setDayWeight(log, '2026-12-23', 69).log;
+  log = setDayWeight(log, '2026-12-05', 70).log;
+  log = addLogEntry(log, '2026-12-29', food('达标餐', 1500, 130), 'lunch').log;
+  log = addLogEntry(log, '2026-12-25', food('餐食', 1000, 20), 'lunch').log;
+  log = addLogEntry(log, '2026-12-05', food('餐食', 500, 10), 'lunch').log;
+  t = buildWeightTrend(storage, log, '2026-12-29', 7);
+  assert.deepEqual([t.startWeight, t.latestWeight, t.changeText, t.avgCalories, t.loggedDays, t.metDays], [69, 68.3, '-0.7 kg', 1250, 2, 1]);
+  t = buildWeightTrend(storage, log, '2026-12-29', 30);
+  assert.deepEqual([t.points.length, t.startWeight, t.changeText, t.avgCalories, t.loggedDays, t.metDays], [3, 70, '-1.7 kg', 1000, 3, 1]);
 });

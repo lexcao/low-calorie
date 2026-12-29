@@ -16,7 +16,7 @@ export const RULE_TEXT = '达标规则：当天至少有 1 条打卡记录，并
 const SLOT_LABEL = Object.fromEntries(MEAL_SLOTS.map(s => [s.id, s.label]));
 export function slotLabel(slot) { return SLOT_LABEL[slot] || '午餐'; }
 
-export function emptyLog() { return { version: 1, days: {} }; }
+export function emptyLog() { return { version: 1, days: {}, weights: {} }; }
 
 export { isDateKey, shiftDateKey } from './dates.mjs';
 export function lastNDays(todayKey = formatDateKey(), n = 7) {
@@ -29,6 +29,43 @@ export function weekdayLabel(dateKey) {
 }
 
 const num = (v) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN);
+
+function normalizedWeight(value) {
+  const n = num(value);
+  return Number.isFinite(n) && n >= 20 && n <= 300 ? round1(n) : null;
+}
+
+export function getDayWeight(log, dateKey) {
+  return isDateKey(dateKey) ? normalizedWeight(log?.weights?.[dateKey]) : null;
+}
+
+export function setDayWeight(log, dateKey, rawValue) {
+  if (!isDateKey(dateKey)) return { ok: false, error: '日期无效' };
+  const clear = rawValue == null || (typeof rawValue === 'string' && !rawValue.trim());
+  const weight = clear ? null : normalizedWeight(rawValue);
+  if (!clear && weight === null) return { ok: false, error: '请输入 20–300 kg 的有效体重' };
+  const weights = { ...(log?.weights || {}) };
+  if (clear) delete weights[dateKey]; else weights[dateKey] = weight;
+  return { ok: true, log: { version: 1, days: log?.days || {}, weights }, weight };
+}
+
+export function getLatestWeight(log) {
+  for (const date of Object.keys(log?.weights || {}).filter(isDateKey).sort().reverse()) {
+    const weight = getDayWeight(log, date);
+    if (weight !== null) return { date, weight };
+  }
+  return null;
+}
+
+function tolerantWeights(raw) {
+  const weights = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return weights;
+  for (const [date, value] of Object.entries(raw)) {
+    const weight = normalizedWeight(value);
+    if (isDateKey(date) && weight !== null) weights[date] = weight;
+  }
+  return weights;
+}
 
 function newId() { return 'log-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8); }
 
@@ -82,12 +119,12 @@ export function loadLog(storage) {
       const items = list.map(e => normalizeEntry(e, false, '')).filter(r => r.ok).map(r => r.item);
       if (items.length) days[key] = items;
     }
-    return { version: 1, days };
+    return { version: 1, days, weights: tolerantWeights(data.weights) };
   } catch { return emptyLog(); }
 }
 
 export function saveLog(storage, log) {
-  try { storage.setItem(LOG_KEY, JSON.stringify({ version: 1, days: log.days || {} })); return true; } catch { return false; }
+  try { storage.setItem(LOG_KEY, JSON.stringify({ version: 1, days: log.days || {}, weights: log.weights || {} })); return true; } catch { return false; }
 }
 
 export function dayEntries(log, dateKey) { return (log?.days && Array.isArray(log.days[dateKey])) ? log.days[dateKey] : []; }
@@ -169,10 +206,23 @@ export function buildTrend(storage, log, todayKey = formatDateKey(), n = 7) {
   };
 }
 
+export function buildWeightTrend(storage, log, todayKey = formatDateKey(), n = 7) {
+  const trend = buildTrend(storage, log, todayKey, n);
+  const points = trend.days.map(d => ({ dateKey: d.dateKey, weight: getDayWeight(log, d.dateKey) })).filter(p => p.weight !== null);
+  const startWeight = points.length ? points[0].weight : null;
+  const latestWeight = points.length ? points[points.length - 1].weight : null;
+  const change = points.length >= 2 ? round1(latestWeight - startWeight) : null;
+  const logged = trend.days.filter(d => d.entries.length);
+  return { points, startWeight, latestWeight, change,
+    changeText: change === null ? null : (change > 0 ? '+' : '') + change.toFixed(1) + ' kg',
+    avgCalories: logged.length ? Math.round(logged.reduce((sum, d) => sum + d.totals.calories, 0) / logged.length) : null,
+    loggedDays: trend.loggedDays, metDays: trend.metDays };
+}
+
 function putDay(log, dateKey, entries) {
   const days = { ...(log.days || {}) };
   if (entries.length) days[dateKey] = entries; else delete days[dateKey];
-  return { version: 1, days };
+  return { version: 1, days, weights: log.weights || {} };
 }
 
 export function addLogEntry(log, dateKey, food, slot, servings = 1) {
@@ -270,7 +320,7 @@ export function checkInFromWeeklyDay(log, day, dateKey) {
 }
 
 export function exportLog(log, now = new Date()) {
-  return JSON.stringify({ app: 'sancan', kind: LOG_KIND, version: 1, exportedAt: now.toISOString(), days: log.days || {} }, null, 2);
+  return JSON.stringify({ app: 'sancan', kind: LOG_KIND, version: 1, exportedAt: now.toISOString(), days: log.days || {}, weights: log.weights || {} }, null, 2);
 }
 
 export function exportFileName(todayKey = formatDateKey()) { return 'sancan-food-log-' + todayKey + '.json'; }
@@ -306,11 +356,21 @@ export function validateImport(text) {
     }
     if (items.length) days[key] = items;
   }
+  const weights = {};
+  if (data.weights !== undefined) {
+    if (!data.weights || typeof data.weights !== 'object' || Array.isArray(data.weights)) return reject('体重数据格式不正确');
+    for (const [date, value] of Object.entries(data.weights)) {
+      if (!isDateKey(date)) return reject('体重日期「' + date.slice(0, 20) + '」无效');
+      const weight = normalizedWeight(value);
+      if (weight === null) return reject(date + ' 的体重无效');
+      weights[date] = weight;
+    }
+  }
   if (data.targets !== undefined) {
     if (!data.targets || typeof data.targets !== 'object' || Array.isArray(data.targets)) return reject('目标数据格式不正确');
     for (const [k, v] of Object.entries(data.targets)) if (!isDateKey(k) || !validBudget(v)) return reject('目标数据中 ' + k.slice(0, 20) + ' 的热量目标无效');
   }
-  return { ok: true, log: { version: 1, days }, counts: countLog({ days }) };
+  return { ok: true, log: { version: 1, days, weights }, counts: countLog({ days }) };
 }
 
 export function mergeLogs(current, incoming) {
@@ -325,7 +385,11 @@ export function mergeLogs(current, incoming) {
     }
     if (existing.length) days[key] = existing;
   }
-  return { log: { version: 1, days }, added, skipped };
+  const weights = { ...(current.weights || {}) };
+  for (const [date, weight] of Object.entries(incoming.weights || {})) {
+    if (!Object.hasOwn(weights, date)) weights[date] = weight;
+  }
+  return { log: { version: 1, days, weights }, added, skipped };
 }
 
 export const TAKEOUT_HOME_FOODS = FOOD_LIBRARY.filter(f => f.category === 'takeout' || f.category === 'home');
