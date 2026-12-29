@@ -1,3 +1,4 @@
+import { isDateKey, shiftDateKey } from './dates.mjs';
 import {
   STORAGE_KEY_PREFIX, TARGET_STORAGE_KEY, MEAL_SLOTS, VALID_SLOTS, FOOD_LIBRARY,
   clampCalorieTarget, getMacroTargets, formatDateKey, round1, validateCustomFood,
@@ -17,18 +18,7 @@ export function slotLabel(slot) { return SLOT_LABEL[slot] || '午餐'; }
 
 export function emptyLog() { return { version: 1, days: {} }; }
 
-export function isDateKey(key) {
-  if (typeof key !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(key)) return false;
-  const [y, m, d] = key.split('-').map(Number);
-  const dt = new Date(y, m - 1, d);
-  return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
-}
-
-export function shiftDateKey(dateKey, delta) {
-  const [y, m, d] = dateKey.split('-').map(Number);
-  return formatDateKey(new Date(y, m - 1, d + delta));
-}
-
+export { isDateKey, shiftDateKey } from './dates.mjs';
 export function lastNDays(todayKey = formatDateKey(), n = 7) {
   return Array.from({ length: n }, (_, i) => shiftDateKey(todayKey, i - (n - 1)));
 }
@@ -232,6 +222,23 @@ export function checkInFromPlan(log, plan, dateKey) {
     added++;
   }
   return { log: putDay(log, dateKey, next), added, skipped, total: planEntries.length };
+}
+
+export function checkInFromWeeklyDay(log, day, dateKey) {
+  const entries = dayEntries(log, dateKey);
+  const seen = new Set(entries.filter(e => e.source === 'weekly').map(e => e.slot));
+  const meals = ['breakfast', 'lunch', 'dinner'].filter(slot => day?.meals?.[slot]);
+  const next = [...entries];
+  let added = 0, skipped = 0;
+  for (const slot of meals) {
+    const meal = day.meals[slot];
+    const planEntryId = `weekly:${slot}:${meal.id}`;
+    if (seen.has(slot)) { skipped++; continue; }
+    const result = normalizeEntry({ ...meal, id: newId(), slot, servings: 1, source: 'weekly', planEntryId }, false, '');
+    if (!result.ok) { skipped++; continue; }
+    next.push(result.item); seen.add(slot); added++;
+  }
+  return { log: putDay(log, dateKey, next), added, skipped, total: meals.length };
 }
 
 export function exportLog(log, now = new Date()) {

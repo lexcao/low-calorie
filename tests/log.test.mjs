@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createEmptyPlan, addEntryToPlan, serializePlan, TARGET_STORAGE_KEY, STORAGE_KEY_PREFIX } from '../src/helper/planner.mjs';
 import {
   LOG_KEY, emptyLog, loadLog, saveLog, summarizeEntries, resolveTarget, computeGap, dayStatus, buildTrend,
-  checkInFromPlan, addLogEntry, addCustomToLog, addDishToLog, removeLogEntry, exportLog, validateImport, mergeLogs,
+  checkInFromPlan, checkInFromWeeklyDay, addLogEntry, addCustomToLog, addDishToLog, removeLogEntry, exportLog, validateImport, mergeLogs,
   lastNDays, isDateKey, dayEntries,
 } from '../src/helper/log.mjs';
 
@@ -165,4 +165,56 @@ test('手填校验与菜品库忌口拦截', () => {
   assert.match(blocked.error, /含忌口：虾/);
   const allowed = addDishToLog(emptyLog(), '2026-12-25', dish, 'lunch', ['牛肉']);
   assert.equal(allowed.ok, true);
+});
+
+
+test('一周餐单按日期和餐次去重，只记已安排的餐', () => {
+  const meal = food('餐食', 230, 12, { id: 'same', carbs: 22, fat: 5 });
+  const day = { meals: { lunch: meal, dinner: meal } };
+  const first = checkInFromWeeklyDay(emptyLog(), day, '2026-12-30');
+  assert.deepEqual([first.added, first.skipped, first.total], [2, 0, 2]);
+  const entries = dayEntries(first.log, '2026-12-30');
+  assert.deepEqual(entries.map(e => e.planEntryId), ['weekly:lunch:same', 'weekly:dinner:same']);
+  assert.deepEqual(entries.map(e => e.slot), ['lunch', 'dinner']);
+  assert.equal(entries[0].source, 'weekly');
+  assert.equal(entries[0].servings, 1);
+  assert.deepEqual([entries[0].calories, entries[0].protein, entries[0].carbs, entries[0].fat], [230, 12, 22, 5]);
+  const repeat = checkInFromWeeklyDay(first.log, day, '2026-12-30');
+  assert.deepEqual([repeat.added, repeat.skipped], [0, 2]);
+  const otherDate = checkInFromWeeklyDay(repeat.log, day, '2026-12-31');
+  assert.equal(otherDate.added, 2);
+  const changed = checkInFromWeeklyDay(otherDate.log, { meals: { lunch: { ...meal, id: 'new' }, dinner: meal } }, '2026-12-30');
+  assert.deepEqual([changed.added, changed.skipped], [0, 2]);
+  assert.equal(checkInFromWeeklyDay(changed.log, { meals: {} }, '2026-12-30').total, 0);
+});
+
+test('换掉午餐后再次记入，保留原来的三餐', () => {
+  const meal = food('原餐', 230, 12, { id: 'original' });
+  const day = { meals: { breakfast: meal, lunch: meal, dinner: meal } };
+  const first = checkInFromWeeklyDay(emptyLog(), day, '2026-12-30');
+  const changed = checkInFromWeeklyDay(first.log, {
+    meals: { ...day.meals, lunch: food('新午餐', 300, 15, { id: 'replacement' }) },
+  }, '2026-12-30');
+  assert.deepEqual([changed.added, changed.skipped, changed.total], [0, 3, 3]);
+  const lunches = dayEntries(changed.log, '2026-12-30').filter(e => e.slot === 'lunch');
+  assert.equal(lunches.length, 1);
+  assert.equal(lunches[0].planEntryId, 'weekly:lunch:original');
+});
+
+test('同餐次的非一周餐单记录不阻止记入', () => {
+  const date = '2026-12-30';
+  const manual = addCustomToLog(emptyLog(), date, { name: '手动午餐', slot: 'lunch', calories: 300 });
+  const meal = food('餐单午餐', 230, 12, { id: 'lunch' });
+  const result = checkInFromWeeklyDay(manual.log, { meals: { lunch: meal } }, date);
+  assert.deepEqual([result.added, result.skipped, result.total], [1, 0, 1]);
+  assert.deepEqual(dayEntries(result.log, date).map(e => e.source), ['custom', 'weekly']);
+});
+
+test('其他日期的一周餐单记录不阻止当天记入', () => {
+  const meal = food('午餐', 230, 12, { id: 'lunch' });
+  const day = { meals: { lunch: meal } };
+  const first = checkInFromWeeklyDay(emptyLog(), day, '2026-12-29');
+  const result = checkInFromWeeklyDay(first.log, day, '2026-12-30');
+  assert.deepEqual([result.added, result.skipped, result.total], [1, 0, 1]);
+  assert.equal(dayEntries(result.log, '2026-12-30')[0].source, 'weekly');
 });
