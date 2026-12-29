@@ -8,7 +8,7 @@
   import { loadAvoid } from '../helper/avoid.mjs';
   import {
     RULE_TEXT, TAKEOUT_HOME_FOODS, loadLog, saveLog, dayEntries, summarizeEntries, resolveTarget, computeGap,
-    buildTrend, addLogEntry, addCustomToLog, addDishToLog, removeLogEntry, changeServings, checkInFromPlan,
+    findRepeatSourceDate, repeatPreviousDay, buildTrend, addLogEntry, addCustomToLog, addDishToLog, removeLogEntry, changeServings, checkInFromPlan,
     exportLog, exportFileName, validateImport, mergeLogs, countLog, lastNDays, weekdayLabel, shiftDateKey, isDateKey,
   } from '../helper/log.mjs';
 
@@ -16,6 +16,7 @@
   let log = { version: 1, days: {} };
   let dishes = [], avoid = [], plan = { entries: [] };
   let selected = todayKey;
+  let repeatSlot = '';
   let tick = 0;
   let message = '', error = '';
   let deleting = '';
@@ -43,6 +44,14 @@
     log = next; error = ''; if (okMessage) message = okMessage; tick++; return true;
   }
 
+  $: repeatSourceDate = findRepeatSourceDate(log, selected);
+  $: repeatSourceEntries = repeatSourceDate ? dayEntries(log, repeatSourceDate) : [];
+  $: repeatSlots = MEAL_SLOTS.filter(s => repeatSourceEntries.some(e => e.slot === s.id));
+  $: if (repeatSlot && !repeatSlots.some(s => s.id === repeatSlot)) repeatSlot = '';
+  $: effectiveRepeatSlot = repeatSlots.some(s => s.id === repeatSlot) ? repeatSlot : '';
+  $: repeatEntries = effectiveRepeatSlot ? repeatSourceEntries.filter(e => e.slot === effectiveRepeatSlot) : repeatSourceEntries;
+  $: repeatDateLabel = repeatSourceDate === shiftDateKey(selected, -1) ? '昨日' : repeatSourceDate ? Number(repeatSourceDate.slice(5, 7)) + '/' + repeatSourceDate.slice(8) : '';
+  $: repeatSlotLabel = repeatSlots.find(s => s.id === effectiveRepeatSlot)?.label || '';
   $: entries = dayEntries(log, selected);
   $: totals = summarizeEntries(entries);
   $: target = (tick, typeof localStorage !== 'undefined' ? resolveTarget(localStorage, selected, todayKey) : { hasTarget: false });
@@ -65,12 +74,22 @@
     if (!r.added && r.skipped) { persist(log, '今日搭配的 ' + r.skipped + ' 项都已打卡，没有重复计入。'); return; }
     persist(r.log, '已打卡 ' + r.added + ' 项' + (r.skipped ? '，跳过 ' + r.skipped + ' 项已记录的' : '') + '。');
   }
+  function repeat() {
+    const r = repeatPreviousDay(log, selected, effectiveRepeatSlot);
+    if (!r.sourceDate || !r.total) { error = '没有可复记的来源记录。'; return; }
+    if (r.failed && !r.added) { error = '复记失败：有 ' + r.failed + ' 条来源记录无法处理，新增 0 条，跳过 ' + r.skipped + ' 条。'; return; }
+    const source = r.sourceDate === shiftDateKey(selected, -1) ? '昨日' : Number(r.sourceDate.slice(5, 7)) + '/' + r.sourceDate.slice(8);
+    const feedback = !r.added && !r.failed
+      ? '已复记过，新增 0 条，跳过 ' + r.skipped + ' 条。'
+      : '已从' + (source === '昨日' ? source : ' ' + source + ' ') + '复记 ' + r.added + ' 条，跳过 ' + r.skipped + ' 条' + (r.skipped ? '已复记的' : '') + '。';
+    if (persist(r.log, feedback) && r.failed) error = '另有 ' + r.failed + ' 条来源记录无法处理。';
+  }
   function addFood(food) { const r = addLogEntry(log, selected, food, food.defaultSlot, 1); if (r.ok) persist(r.log, '已记录 ' + food.name + '。'); else error = r.error; }
   function addDish(d) { const r = addDishToLog(log, selected, d, d.category === '早餐' ? 'breakfast' : d.category === '加餐' ? 'snack' : 'lunch', loadAvoid(localStorage)); if (r.ok) persist(r.log, '已记录 ' + d.name + '。'); else error = r.error; }
   function addManual() { const r = addCustomToLog(log, selected, manual); if (!r.ok) { error = r.error; return; } if (persist(r.log, '已记录 ' + r.entry.name + '。')) manual = { name: '', slot: manual.slot, calories: '', protein: '', carbs: '', fat: '', servings: 1 }; }
   function remove(id) { if (deleting !== id) { deleting = id; return; } if (persist(removeLogEntry(log, selected, id), '已删除这条记录。')) deleting = ''; }
   function portion(id, delta) { persist(changeServings(log, selected, id, delta)); }
-  function pick(dateKey) { selected = dateKey; message = ''; error = ''; deleting = ''; }
+  function pick(dateKey) { if (selected !== dateKey) repeatSlot = ''; selected = dateKey; message = ''; error = ''; deleting = ''; }
 
   function download() {
     const blob = new Blob([exportLog(log)], { type: 'application/json' });
@@ -178,6 +197,15 @@
         </div>
       {/if}
 
+      {#if repeatSourceDate}
+        <div class="repeat-action">
+          <button type="button" on:click={repeat}>复记{repeatDateLabel === '昨日' ? '' : ' '}{repeatDateLabel}{repeatSlotLabel && repeatDateLabel !== '昨日' ? ' ' : ''}{repeatSlotLabel}（{repeatEntries.length} 项）</button>
+          <select value={effectiveRepeatSlot} on:change={(event) => repeatSlot = event.currentTarget.value} aria-label="复记餐次">
+            <option value="">全天</option>
+            {#each repeatSlots as slot}<option value={slot.id}>{slot.label}</option>{/each}
+          </select>
+        </div>
+      {/if}
       <p class="feedback" class:has-msg={!!message} aria-live="polite">{message}</p>
       {#if error}<p class="banner banner-warn" role="alert" style="margin-top: 0.65rem;">{error}</p>{/if}
 
@@ -559,6 +587,10 @@
   .oneclick-note a { color: var(--accent-ink); font-weight: 700; text-decoration: none; }
   .oneclick-note a:hover { text-decoration: underline; }
 
+  .repeat-action { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.7rem; margin-top: 0.7rem; }
+  .repeat-action button, .repeat-action select { border: 0; background: transparent; color: var(--ink-muted); font: inherit; font-size: 0.84rem; padding: 0.3rem 0; cursor: pointer; }
+  .repeat-action button:hover, .repeat-action select:hover { color: var(--ink); }
+  .repeat-action button:focus-visible, .repeat-action select:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .feedback {
     margin: 0;
     min-height: 0;
