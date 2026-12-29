@@ -339,7 +339,7 @@
               <div class="shop-items">
                 {#each list.filter(item => item.category === category && (!onlyUnbought || !item.checked)) as item}
                   <label class="shop-item" class:is-bought={item.checked}>
-                    <input type="checkbox" checked={item.checked} on:change={() => save(toggleChecked(state, item.key))} />
+                    <input type="checkbox" checked={item.checked} on:change={() => save(toggleChecked(state, item.name))} />
                     <span>
                       <strong>{item.name}</strong>
                       <small class="nums">{quantity(item)}</small>
