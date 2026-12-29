@@ -4,7 +4,7 @@ import { createEmptyPlan, addEntryToPlan, serializePlan, TARGET_STORAGE_KEY, STO
 import {
   LOG_KEY, emptyLog, loadLog, saveLog, summarizeEntries, resolveTarget, computeGap, dayStatus, buildTrend,
   checkInFromPlan, checkInFromWeeklyDay, addLogEntry, addCustomToLog, addDishToLog, removeLogEntry, exportLog, validateImport, mergeLogs,
-  lastNDays, isDateKey, dayEntries,
+  lastNDays, isDateKey, dayEntries, findRepeatSourceDate, repeatPreviousDay,
 } from '../src/helper/log.mjs';
 
 function mem(init = {}) { const m = new Map(Object.entries(init)); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k), _m: m }; }
@@ -217,4 +217,59 @@ test('其他日期的一周餐单记录不阻止当天记入', () => {
   const result = checkInFromWeeklyDay(first.log, day, '2026-12-30');
   assert.deepEqual([result.added, result.skipped, result.total], [1, 0, 1]);
   assert.equal(dayEntries(result.log, '2026-12-30')[0].source, 'weekly');
+});
+
+test('复记来源查找只取最近的有效历史日期', () => {
+  const log = { version: 1, days: { '2026-12-30': [food('餐食', 100, 5)], '2026-12-31': [], '2027-01-01': [food('当天', 100, 5)], '2027-01-02': [food('未来', 100, 5)], '2026-12-32': [food('无效', 100, 5)] } };
+  assert.equal(findRepeatSourceDate(log, '2026-12-31'), '2026-12-30');
+  assert.equal(findRepeatSourceDate(log, '2027-01-01'), '2026-12-30');
+  assert.equal(findRepeatSourceDate(log, '2026-12-30'), null);
+  assert.equal(findRepeatSourceDate(log, 'invalid'), null);
+  assert.deepEqual(repeatPreviousDay(log, '2026-12-30'), { log, added: 0, skipped: 0, total: 0, sourceDate: null, entries: [] });
+});
+
+test('按餐次和整天复记，删除或新增后只补缺失项', () => {
+  const sourceDate = '2026-12-30', target = '2026-12-31';
+  let log = addLogEntry(emptyLog(), sourceDate, food('豆浆', 96, 9, { portion: '一杯' }), 'breakfast', 2).log;
+  log = addLogEntry(log, sourceDate, food('米饭', 174, 4), 'lunch').log;
+  const snapshot = JSON.stringify(log);
+  const first = repeatPreviousDay(log, target, 'breakfast');
+  assert.deepEqual([first.added, first.skipped, first.total], [1, 0, 1]);
+  assert.equal(JSON.stringify(log), snapshot);
+  const original = dayEntries(log, sourceDate)[0], copied = first.entries[0];
+  for (const key of ['name', 'slot', 'portion', 'calories', 'protein', 'carbs', 'fat', 'servings']) assert.equal(copied[key], original[key]);
+  assert.notEqual(copied.id, original.id);
+  const manual = addLogEntry(first.log, target, { ...copied }, 'breakfast', 2);
+  assert.equal(manual.entry.repeatSourceDate, undefined);
+  const full = repeatPreviousDay(manual.log, target);
+  assert.deepEqual([full.added, full.skipped, full.total], [1, 1, 2]);
+  const again = repeatPreviousDay(full.log, target);
+  assert.deepEqual([again.added, again.skipped], [0, 2]);
+  const deleted = removeLogEntry(again.log, target, copied.id);
+  const restored = repeatPreviousDay(deleted, target);
+  assert.deepEqual([restored.added, restored.skipped], [1, 1]);
+  const expanded = addLogEntry(restored.log, sourceDate, food('水果', 80, 1), 'snack').log;
+  const more = repeatPreviousDay(expanded, target);
+  assert.deepEqual([more.added, more.skipped], [1, 2]);
+  assert.equal(dayEntries(more.log, target).length, 4);
+});
+
+test('复记来源标识经过存储、导出导入及链式复记后仍可去重', () => {
+  const id = 'x'.repeat(80), sourceDate = '2026-12-29', target = '2026-12-30';
+  const log = { version: 1, days: { [sourceDate]: [{ ...food('餐食', 200, 12), id, slot: 'lunch', servings: 1, planEntryId: 'plan-id' }] } };
+  const first = repeatPreviousDay(log, target);
+  assert.equal(first.entries[0].repeatSourceEntryId, id);
+  assert.equal(first.entries[0].planEntryId, undefined);
+  const storage = mem(); saveLog(storage, first.log);
+  const loaded = loadLog(storage);
+  assert.equal(dayEntries(loaded, target)[0].repeatSourceEntryId, id);
+  assert.equal(repeatPreviousDay(loaded, target).skipped, 1);
+  const imported = validateImport(exportLog(loaded));
+  assert.equal(imported.ok, true);
+  assert.equal(dayEntries(imported.log, target)[0].repeatSourceEntryId, id);
+  assert.equal(repeatPreviousDay(imported.log, target).skipped, 1);
+  const chained = repeatPreviousDay(imported.log, '2026-12-31');
+  assert.equal(chained.entries[0].repeatSourceDate, target);
+  assert.equal(chained.entries[0].repeatSourceEntryId, first.entries[0].id);
+  assert.equal(repeatPreviousDay(chained.log, '2026-12-31').skipped, 1);
 });

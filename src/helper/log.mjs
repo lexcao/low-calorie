@@ -53,6 +53,7 @@ function normalizeEntry(e, strict, where) {
     if (strict) return fail('份数不是有效数字');
     servings = 1;
   }
+  if (strict && typeof e.repeatSourceEntryId === 'string' && e.repeatSourceEntryId.length > 80) return fail('复记来源记录 ID 超过 80 字符');
   return {
     ok: true,
     item: {
@@ -64,6 +65,7 @@ function normalizeEntry(e, strict, where) {
       servings: round1(servings),
       source: typeof e.source === 'string' ? e.source.slice(0, 20) : 'custom',
       ...(typeof e.planEntryId === 'string' && e.planEntryId ? { planEntryId: e.planEntryId.slice(0, 80) } : {}),
+      ...(e.source === 'repeat' && isDateKey(e.repeatSourceDate) && typeof e.repeatSourceEntryId === 'string' && e.repeatSourceEntryId && e.repeatSourceEntryId.length <= 80 ? { repeatSourceDate: e.repeatSourceDate, repeatSourceEntryId: e.repeatSourceEntryId } : {}),
     },
   };
 }
@@ -175,7 +177,7 @@ function putDay(log, dateKey, entries) {
 
 export function addLogEntry(log, dateKey, food, slot, servings = 1) {
   const s = Number(servings);
-  const entry = normalizeEntry({ ...food, slot: VALID_SLOTS.has(slot) ? slot : (VALID_SLOTS.has(food?.defaultSlot) ? food.defaultSlot : 'lunch'), servings: Number.isFinite(s) && s > 0 ? Math.min(20, s) : 1, id: newId() }, false, '');
+  const entry = normalizeEntry({ ...food, repeatSourceDate: undefined, repeatSourceEntryId: undefined, slot: VALID_SLOTS.has(slot) ? slot : (VALID_SLOTS.has(food?.defaultSlot) ? food.defaultSlot : 'lunch'), servings: Number.isFinite(s) && s > 0 ? Math.min(20, s) : 1, id: newId() }, false, '');
   if (!entry.ok) return { ok: false, error: entry.error || '无法添加' };
   return { ok: true, entry: entry.item, log: putDay(log, dateKey, [...dayEntries(log, dateKey), entry.item]) };
 }
@@ -204,6 +206,32 @@ export function changeServings(log, dateKey, id, delta) {
     if (s > 0) next.push({ ...e, servings: Math.min(20, s) });
   }
   return putDay(log, dateKey, next);
+}
+
+// 查找选中日期之前最近的有记录日期。
+export function findRepeatSourceDate(log, targetDate) {
+  if (!isDateKey(targetDate)) return null;
+  return Object.keys(log?.days || {}).filter(key => isDateKey(key) && key < targetDate && dayEntries(log, key).length).sort().pop() || null;
+}
+
+export function repeatPreviousDay(log, targetDate, slot) {
+  const sourceDate = findRepeatSourceDate(log, targetDate);
+  if (!sourceDate) return { log, added: 0, skipped: 0, total: 0, sourceDate: null, entries: [] };
+  const source = dayEntries(log, sourceDate).filter(e => !slot || e.slot === slot);
+  const next = [...dayEntries(log, targetDate)];
+  const seen = new Set(next.filter(e => e.source === 'repeat' && e.repeatSourceDate === sourceDate).map(e => e.repeatSourceEntryId));
+  const ids = new Set(Object.values(log?.days || {}).flatMap(day => Array.isArray(day) ? day.map(e => e.id) : []));
+  const entries = [];
+  let skipped = 0, failed = 0;
+  for (const e of source) {
+    if (seen.has(e.id)) { skipped++; continue; }
+    let id;
+    do { id = newId(); } while (ids.has(id));
+    const r = normalizeEntry({ ...e, id, source: 'repeat', planEntryId: undefined, repeatSourceDate: sourceDate, repeatSourceEntryId: e.id }, false, '');
+    if (!r.ok) { failed++; continue; }
+    ids.add(id); seen.add(e.id); next.push(r.item); entries.push(r.item);
+  }
+  return { log: putDay(log, targetDate, next), added: entries.length, skipped, total: source.length, sourceDate, entries, ...(failed ? { failed } : {}) };
 }
 
 // 从某天的今日搭配一键打卡。同一计划条目只记一次。
