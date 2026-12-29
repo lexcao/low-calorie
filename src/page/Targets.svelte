@@ -1,12 +1,13 @@
 <script>
   import { onMount } from 'svelte';
+  import { getLatestWeight, loadLog } from '../helper/log.mjs';
   import TopBar from '../component/TopBar.svelte';
   import Icon from '../component/Icon.svelte';
   import { calculateTargets, loadProfile, saveProfile, syncTargets, loadSyncedTarget } from '../helper/targets.mjs';
   import { loadPlanFromStorage, TARGET_STORAGE_KEY } from '../helper/planner.mjs';
   import { WEEKLY_KEY, deserializeWeekly } from '../helper/weekly.mjs';
 
-  let touched = {}, synced = null;
+  let touched = {}, synced = null, latestWeight = null;
   let profile = { height: '', weight: '', age: '', sex: 'female', activity: 'sedentary', speed: 'standard' };
   let ready = false, pending = null, feedback = null;
 
@@ -15,6 +16,7 @@
 
   onMount(() => {
     profile = { ...profile, ...loadProfile(localStorage) };
+    latestWeight = getLatestWeight(loadLog(localStorage));
     ready = true;
     const value = loadSyncedTarget(localStorage);
     if (
@@ -84,6 +86,9 @@
             on:blur={() => touched = { ...touched, weight: true }}
             aria-invalid={!!(touched.weight && result.errors?.weight)}
           />
+          {#if latestWeight}
+            <button type="button" class="weight-action" on:click={() => profile = { ...profile, weight: latestWeight.weight }}>带入最新打卡体重（{latestWeight.weight.toFixed(1)} kg，{Number(latestWeight.date.slice(5, 7))}/{Number(latestWeight.date.slice(8))}）</button>
+          {/if}
           {#if touched.weight && result.errors?.weight}<small class="field-err">{result.errors.weight}</small>{/if}
         </label>
 
@@ -221,6 +226,8 @@
 </main>
 
 <style>
+  .weight-action { align-self: flex-start; padding: 0.2rem 0; border: 0; background: transparent; color: var(--ink-muted); font: inherit; font-size: 0.8rem; font-weight: 400; text-align: left; cursor: pointer; }
+  .weight-action:hover { color: var(--ink); }
   .sync-pill {
     display: inline-flex;
     align-items: center;
