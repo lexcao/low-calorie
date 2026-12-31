@@ -1,5 +1,7 @@
 <script>
   import { onMount, tick as nextTick } from 'svelte';
+  import { loadProfile } from '../helper/targets.mjs';
+  import { computeWeeklyBudget, setBank, FEAST_AMOUNTS } from '../helper/weeklyBudget.mjs';
   import { querystring } from 'svelte-spa-router';
   import TopBar from '../component/TopBar.svelte';
   import Icon from '../component/Icon.svelte';
@@ -18,6 +20,12 @@
   let weightWindow = 7;
   let dishes = [], avoid = [], plan = { entries: [] };
   let selected = todayKey;
+  let bankOpen = false, bankDate = '';
+  $: weeklyBudget = (tick, log, selected, computeWeeklyBudget({ log, storage: typeof localStorage === 'undefined' ? null : localStorage, todayKey, anchorKey: selected, profile: typeof localStorage === 'undefined' ? {} : loadProfile(localStorage) }));
+  $: flexibleDays = weeklyBudget.days.filter(d => !d.isPast);
+  $: if (!flexibleDays.some(d => d.dateKey === bankDate)) bankDate = flexibleDays[0]?.dateKey || '';
+  $: bankEntries = flexibleDays.filter(d => d.bank);
+  function saveBank(amount) { if (!setBank(localStorage, bankDate, amount)) { error = '保存失败，请检查浏览器存储设置。'; return; } error = ''; tick++; }
   let repeatSlot = '';
   let tick = 0;
   let message = '', error = '';
@@ -281,6 +289,27 @@
       </ul>
     </section>
 
+    <section class="weekly-budget" aria-label="本周热量预算">
+      <p>本周热量预算 · {weeklyBudget.weekDays[0]?.slice(5).replace('-', '/')}–{weeklyBudget.weekDays[6]?.slice(5).replace('-', '/')}</p>
+      <p>本周总预算 <span class="nowrap">{weeklyBudget.weeklyBudget} kcal</span> · 已摄入 <span class="nowrap">{weeklyBudget.consumed} kcal</span> · {weeklyBudget.remaining < 0 ? '超出 ' + Math.abs(weeklyBudget.remaining) : '剩余 ' + weeklyBudget.remaining} kcal</p>
+      {#if weeklyBudget.remainingDays}
+        <p>余下 {weeklyBudget.remainingDays} 天{weeklyBudget.days.some(d => d.isToday) ? '（含今天）' : ''}，日均建议约 <span class="nowrap">{weeklyBudget.suggestedDaily} kcal</span>{weeklyBudget.todaySuggestion !== null && weeklyBudget.todaySuggestion !== weeklyBudget.suggestedDaily ? ' · 今天建议约 ' + weeklyBudget.todaySuggestion + ' kcal' : ''}。</p>
+      {/if}
+      {#if bankEntries.length}<p>{bankEntries.map(d => (d.isToday ? '今天' : d.weekday) + '已预留 +' + d.bank + ' kcal').join(' · ')}</p>{/if}
+      {#if weeklyBudget.hitFloor}<p>已按安全下限 <span class="nowrap">{weeklyBudget.floorKcal} kcal</span> 托底，不必过度节食，<span class="nowrap">下周慢慢拉平即可。</span></p>{/if}
+      {#if weeklyBudget.usingDefaultTarget}<p>未设置热量目标，暂按默认 <span class="nowrap">1500 kcal</span> 计 · <a href="/#/targets">去设置</a></p>{/if}
+      {#if flexibleDays.length}
+        <button type="button" aria-expanded={bankOpen} on:click={() => bankOpen = !bankOpen}>聚餐预存</button>
+        {#if bankOpen}
+          <div class="bank-options">
+            <select bind:value={bankDate} aria-label="聚餐日期">{#each flexibleDays as d}<option value={d.dateKey}>{d.isToday ? '今天' : d.weekday} {d.dateKey.slice(5).replace('-', '/')}</option>{/each}</select>
+            {#each FEAST_AMOUNTS as amount}<button type="button" class:chosen={weeklyBudget.days.find(d => d.dateKey === bankDate)?.bank === amount} on:click={() => saveBank(amount)}>+{amount}</button>{/each}
+            <button type="button" on:click={() => saveBank('clear')}>清除</button>
+          </div>
+        {/if}
+      {/if}
+    </section>
+
     <!-- Right Column: Quick Manual Add, folded until asked -->
     <details class="fold add-fold" bind:open={showAdd}>
     <summary class="fold-sum">添加食物{selected === todayKey ? '' : '（' + fmtDay(selected) + '）'}</summary>
@@ -517,6 +546,15 @@
 </main>
 
 <style>
+  .weekly-budget { margin-top: 1.3rem; color: var(--ink-muted); font-size: 0.84rem; line-height: 1.55; }
+  .weekly-budget p { margin: 0.25rem 0; }
+  .weekly-budget a { color: inherit; }
+  .weekly-budget button, .weekly-budget select { border: 0; background: transparent; color: inherit; font: inherit; padding: 0.3rem 0; cursor: pointer; }
+  .weekly-budget button:hover, .weekly-budget select:hover { color: var(--ink); }
+  .weekly-budget .chosen { text-decoration: underline; text-underline-offset: 4px; }
+  .bank-options { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.8rem; }
+  .nowrap { white-space: nowrap; }
+
   .weight-entry { margin-top: 0.7rem; color: var(--ink-muted); font-size: 0.84rem; }
   .weight-entry form { display: flex; align-items: baseline; gap: 0.4rem; }
   .weight-entry button, .weight-tabs button { padding: 0.3rem 0; border: 0; background: transparent; color: var(--ink-muted); font: inherit; cursor: pointer; }
