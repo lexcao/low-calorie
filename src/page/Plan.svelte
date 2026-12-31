@@ -1,4 +1,7 @@
 <script>
+  import { loadProfile } from "../helper/targets.mjs";
+  import { loadLog } from "../helper/log.mjs";
+  import { computeWeeklyBudget, dayLinkText } from "../helper/weeklyBudget.mjs";
   import { loadSyncedTarget } from "../helper/targets.mjs";
   import { loadDishes, dishConflicts, drawDish, availableDishes } from "../helper/dishes.mjs";
   import { loadAvoid } from "../helper/avoid.mjs";
@@ -38,6 +41,10 @@
   let dishes = [], avoid = [], synced = null;
   let plan = createEmptyPlan(dateKey);
   let hydrated = false;
+  let weeklyLink = "";
+  function updateWeeklyLink() {
+    weeklyLink = dayLinkText(computeWeeklyBudget({ log: loadLog(localStorage), storage: localStorage, todayKey: dateKey, profile: loadProfile(localStorage) }), dateKey);
+  }
 
   let activeSlot = "breakfast";
   let activeCategory = "all";
@@ -75,6 +82,7 @@
     plan = loadPlanFromStorage(window.localStorage, dateKey);
     customTargetInput = String(plan.calorieTarget);
     hydrated = true;
+    updateWeeklyLink();
 
     const onKeydown = (e) => {
       if (e.key === "Escape" && showSummary) {
@@ -94,6 +102,7 @@
     plan = nextPlan;
     if (hydrated && typeof window !== "undefined") {
       savePlanToStorage(window.localStorage, nextPlan);
+      updateWeeklyLink();
     }
   }
 
@@ -262,6 +271,7 @@
       <span class:is-over={budget.carbs.isOver}>碳水 {budget.carbs.consumed}/{budget.carbs.target}g</span>
       <span class:is-over={budget.fat.isOver}>脂肪 {budget.fat.consumed}/{budget.fat.target}g</span>
     </p>
+    {#if weeklyLink}<p class="weekly-link">{#each weeklyLink.split(/(（[^）]*）)/) as part}{#if part.startsWith('（')}<span class="nowrap">{part}</span>{:else}{part}{/if}{/each}</p>{/if}
   </section>
 
   <!-- The day's menu -->
@@ -525,6 +535,8 @@
 {/if}
 
 <style>
+  .nowrap { white-space: nowrap; }
+  .weekly-link { margin: 0.5rem 0 0; color: var(--ink-muted); font-size: 0.8rem; line-height: 1.5; }
   .head-links { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 
   .budget-main {
