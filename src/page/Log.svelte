@@ -1,5 +1,6 @@
 <script>
   import { onMount, tick as nextTick } from 'svelte';
+  import { resolveGapBudget, recommendGapCloser } from '../helper/gapCloser.mjs';
   import { loadProfile } from '../helper/targets.mjs';
   import { computeWeeklyBudget, setBank, FEAST_AMOUNTS } from '../helper/weeklyBudget.mjs';
   import { querystring } from 'svelte-spa-router';
@@ -66,6 +67,8 @@
   $: totals = summarizeEntries(entries);
   $: target = (tick, typeof localStorage !== 'undefined' ? resolveTarget(localStorage, selected, todayKey) : { hasTarget: false });
   $: gap = computeGap(totals, target);
+  $: gapBudget = resolveGapBudget({ target, totals, weekly: weeklyBudget });
+  $: gapCloser = recommendGapCloser({ ...gapBudget, hasTarget: target.hasTarget, dishes, avoid });
   $: trend = (tick, log, typeof localStorage !== 'undefined' ? buildTrend(localStorage, log, todayKey) : { days: [], metDays: 0, loggedDays: 0 });
   $: dayWeight = getDayWeight(log, selected);
   $: weightTrend = (tick, log, weightWindow, typeof localStorage !== 'undefined' ? buildWeightTrend(localStorage, log, todayKey, weightWindow) : { points: [], startWeight: null, latestWeight: null, changeText: null, avgCalories: null, loggedDays: 0, metDays: 0 });
@@ -96,6 +99,15 @@
       ? '已复记过，新增 0 条，跳过 ' + r.skipped + ' 条。'
       : '已从' + (source === '昨日' ? source : ' ' + source + ' ') + '复记 ' + r.added + ' 条，跳过 ' + r.skipped + ' 条' + (r.skipped ? '已复记的' : '') + '。';
     if (persist(r.log, feedback) && r.failed) error = '另有 ' + r.failed + ' 条来源记录无法处理。';
+  }
+  function addGapSuggestion(suggestion, slot) {
+    let next = log;
+    for (const entry of suggestion.entries) {
+      const result = addLogEntry(next, selected, entry, slot, entry.servings);
+      if (!result.ok) { error = result.error; return; }
+      next = result.log;
+    }
+    persist(next, '已把 ' + suggestion.label + ' 记入' + (slot === 'dinner' ? '晚餐' : '加餐') + '。');
   }
   function addFood(food) { const r = addLogEntry(log, selected, food, food.defaultSlot, 1); if (r.ok) persist(r.log, '已记录 ' + food.name + '。'); else error = r.error; }
   function addDish(d) { const r = addDishToLog(log, selected, d, d.category === '早餐' ? 'breakfast' : d.category === '加餐' ? 'snack' : 'lunch', loadAvoid(localStorage)); if (r.ok) persist(r.log, '已记录 ' + d.name + '。'); else error = r.error; }
@@ -227,6 +239,25 @@
         <div class="oneclick">
           <button type="button" class="btn btn-accent" on:click={oneClick}><Icon name="clipboard" size={17} />从今日搭配一键打卡</button>
         </div>
+      {/if}
+
+      {#if selected === todayKey && gapCloser.visible}
+        <details class="fold gap-closer" data-testid="gap-closer">
+          <summary>补蛋白救场（还差 {gapBudget.proteinGap}g · 余 {Math.max(0, gapBudget.remainingKcal)} kcal）</summary>
+          {#if gapBudget.dynamic}<p>{gapBudget.note}</p>{/if}
+          {#if gapBudget.remainingKcal <= 0}
+            <p>今日热量已用完，不再推荐加餐</p>
+          {:else}
+            {#if !gapCloser.canCloseGap}<p>当前剩余热量下最多约可补 {gapCloser.maxAchievableProtein}g 蛋白</p>{/if}
+            {#each gapCloser.suggestions as suggestion (suggestion.id)}
+              <div class="gap-suggestion">
+                <span>{suggestion.label} · 蛋白 {suggestion.protein}g · {suggestion.calories} kcal</span>
+                <span class="gap-log"><button type="button" on:click={() => addGapSuggestion(suggestion, 'dinner')}>记入晚餐</button><button type="button" on:click={() => addGapSuggestion(suggestion, 'snack')}>记入加餐</button></span>
+              </div>
+            {/each}
+            {#if !gapCloser.suggestions.length}<p>按当前忌口没有合适的补蛋白食物</p>{/if}
+          {/if}
+        </details>
       {/if}
 
       <div class="weight-entry">
@@ -555,6 +586,13 @@
   .bank-options { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.8rem; }
   .nowrap { white-space: nowrap; }
 
+  .gap-closer { margin-top: 0.5rem; min-width: 0; }
+  .gap-closer p, .gap-suggestion { margin: 0.25rem 0; color: var(--ink-muted); font-size: 0.84rem; line-height: 1.5; overflow-wrap: anywhere; }
+  .gap-suggestion { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.7rem; }
+  .gap-log { display: inline-flex; gap: 0.7rem; white-space: nowrap; }
+  .gap-suggestion button { border: 0; background: transparent; color: var(--ink-muted); font: inherit; padding: 0.3rem 0; cursor: pointer; }
+  .gap-suggestion button:hover { color: var(--ink); }
+  .gap-suggestion button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .weight-entry { margin-top: 0.7rem; color: var(--ink-muted); font-size: 0.84rem; }
   .weight-entry form { display: flex; align-items: baseline; gap: 0.4rem; }
   .weight-entry button, .weight-tabs button { padding: 0.3rem 0; border: 0; background: transparent; color: var(--ink-muted); font: inherit; cursor: pointer; }
