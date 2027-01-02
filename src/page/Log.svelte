@@ -14,6 +14,7 @@
     findRepeatSourceDate, repeatPreviousDay, buildTrend, buildWeightTrend, getDayWeight, setDayWeight, addLogEntry, addCustomToLog, addDishToLog, removeLogEntry, changeServings, checkInFromPlan,
     exportLog, exportFileName, validateImport, mergeLogs, countLog, lastNDays, weekdayLabel, shiftDateKey, isDateKey,
   } from '../helper/log.mjs';
+  import { movingAverage, weeklyAverageComparison, trendVerdict } from '../helper/weightTrendLine.mjs';
 
   const todayKey = formatDateKey();
   let log = { version: 1, days: {}, weights: {} };
@@ -72,7 +73,10 @@
   $: trend = (tick, log, typeof localStorage !== 'undefined' ? buildTrend(localStorage, log, todayKey) : { days: [], metDays: 0, loggedDays: 0 });
   $: dayWeight = getDayWeight(log, selected);
   $: weightTrend = (tick, log, weightWindow, typeof localStorage !== 'undefined' ? buildWeightTrend(localStorage, log, todayKey, weightWindow) : { points: [], startWeight: null, latestWeight: null, changeText: null, avgCalories: null, loggedDays: 0, metDays: 0 });
-  $: weightChart = makeWeightChart(weightTrend.points, weightWindow);
+  $: weightChart = makeWeightChart(weightTrend.points, weightWindow, log.weights);
+  $: weightMaSegments = makeMaSegments(weightChart);
+  $: hasWeightMa = weightMaSegments.some(seg => seg.length > 1);
+  $: weeklyCmp = (tick, log, weeklyAverageComparison(log.weights || {}, todayKey));
   $: days7 = lastNDays(todayKey);
   $: planLogged = new Set(entries.map(e => e.planEntryId).filter(Boolean));
   $: planPending = selected === todayKey ? (plan.entries || []).filter(e => !planLogged.has(e.id)).length : 0;
@@ -127,12 +131,31 @@
     if (persist(result.log)) { editingWeight = false; weightError = ''; }
     else weightError = '保存失败，请检查浏览器存储设置。';
   }
-  function makeWeightChart(points, n) {
+  function makeWeightChart(points, n, weights) {
     if (!points.length) return [];
-    const values = points.map(p => p.weight), min = Math.min(...values), max = Math.max(...values);
+    // 均线会读取窗口之前的记录，可能落在窗口内原始体重范围之外，纵轴范围一并纳入均线值
+    const averages = points.map(p => movingAverage(weights || {}, p.dateKey));
+    const values = points.map(p => p.weight).concat(averages.filter(a => a !== null)), min = Math.min(...values), max = Math.max(...values);
     const padding = Math.max((max - min) * 0.2, 0.5);
     const dates = lastNDays(todayKey, n);
-    return points.map(p => ({ ...p, x: 35 + dates.indexOf(p.dateKey) * 450 / (n - 1), y: 20 + (max + padding - p.weight) / (max - min + 2 * padding) * 110 }));
+    const yOf = v => 20 + (max + padding - v) / (max - min + 2 * padding) * 110;
+    return points.map(p => {
+      const average = averages[points.indexOf(p)];
+      return { ...p, x: 35 + dates.indexOf(p.dateKey) * 450 / (n - 1), y: yOf(p.weight), average, ay: average === null ? null : yOf(average) };
+    });
+  }
+  // 数值标签放在原始点与均线中较高者的上方，避免压在均线上
+  const labelY = p => Math.min(p.y, p.ay ?? p.y) - 8;
+  // 均线按有记录日期顺序连接；窗口内记录不足 2 条的点断开
+  function makeMaSegments(chart) {
+    const segments = [];
+    let current = [];
+    for (const p of chart) {
+      if (p.average === null) { if (current.length) segments.push(current); current = []; }
+      else current.push(p);
+    }
+    if (current.length) segments.push(current);
+    return segments;
   }
 
   function download() {
@@ -504,11 +527,17 @@
         {#each [7, 30] as n}<button type="button" class:active={weightWindow === n} aria-pressed={weightWindow === n} on:click={() => weightWindow = n}>近 {n} 天</button>{/each}
       </div>
       {#if weightChart.length}
-        <svg viewBox="0 0 520 165" role="img" aria-label={'近 ' + weightWindow + ' 天体重趋势'}>
-          {#if weightChart.length > 1}<polyline points={weightChart.map(p => p.x + ',' + p.y).join(' ')} class="weight-line" />{/if}
+        {#if hasWeightMa}
+          <div class="weight-legend" aria-hidden="true"><span><i class="lg-daily"></i>每日体重</span><span><i class="lg-ma"></i>7 日均线</span></div>
+        {/if}
+        <svg viewBox="0 0 520 165" role="img" aria-label={'近 ' + weightWindow + ' 天体重趋势' + (hasWeightMa ? '与 7 日均线' : '')}>
+          {#if weightChart.length > 1}<polyline points={weightChart.map(p => p.x + ',' + p.y).join(' ')} class="weight-line" class:faded={hasWeightMa} />{/if}
           {#each weightChart as point, i}
-            <circle cx={point.x} cy={point.y} r="3" class="weight-dot" />
-            {#if i === 0 || (i === weightChart.length - 1 && point.x - weightChart[0].x > 45)}<text x={point.x} y={point.y - 9} class="val">{point.weight.toFixed(1)}</text>{/if}
+            <circle cx={point.x} cy={point.y} r={hasWeightMa ? 2.5 : 3} class="weight-dot" class:faded={hasWeightMa} />
+            {#if i === 0 || (i === weightChart.length - 1 && point.x - weightChart[0].x > 45)}<text x={point.x} y={labelY(point)} class="val" class:faded={hasWeightMa}>{point.weight.toFixed(1)}</text>{/if}
+          {/each}
+          {#each weightMaSegments as seg}
+            {#if seg.length > 1}<polyline points={seg.map(p => p.x + ',' + p.ay).join(' ')} class="weight-ma-line" />{/if}
           {/each}
           <text x="35" y="157" class="lbl" text-anchor="start">{fmtDay(lastNDays(todayKey, weightWindow)[0])}</text>
           <text x="485" y="157" class="lbl" text-anchor="end">{fmtDay(todayKey)}</text>
@@ -518,6 +547,9 @@
         <p>体重变化：{weightTrend.changeText === null ? (weightTrend.startWeight === null ? '暂无记录' : '再记录一次即可查看变化') : weightTrend.startWeight.toFixed(1) + ' → ' + weightTrend.latestWeight.toFixed(1) + ' kg（' + weightTrend.changeText + '）'}</p>
         <p>同期日均热量：{weightTrend.avgCalories === null ? '暂无饮食记录' : weightTrend.avgCalories + ' kcal'}</p>
         <p>达标 {weightTrend.metDays} 天 / 记录 {weightTrend.loggedDays} 天</p>
+        {#if Object.keys(log.weights || {}).length}
+          <p class="weight-weekly" data-testid="weight-weekly">{#if weeklyCmp.insufficient}每段至少记录 2 次后显示周均对比{:else}近 7 天平均 {weeklyCmp.recentAverage.toFixed(1)} kg · 前 7 天平均 {weeklyCmp.previousAverage.toFixed(1)} kg · {trendVerdict(weeklyCmp.diff)}{/if}<span class="weight-note">单日体重受水分影响，看均线更准。</span></p>
+        {/if}
       </div>
     </section>
 
@@ -607,6 +639,17 @@
   .weight-trend svg .lbl { fill: var(--ink-muted); font-size: 11px; }
   .weight-line { fill: none; stroke: var(--accent); stroke-width: 2; }
   .weight-dot { fill: var(--accent); }
+  .weight-line.faded { stroke-width: 1.25; opacity: 0.32; }
+  .weight-dot.faded { opacity: 0.38; }
+  .val.faded { fill: var(--ink-muted); font-weight: 400; }
+  .weight-ma-line { fill: none; stroke: var(--accent); stroke-width: 2.75; stroke-linecap: round; stroke-linejoin: round; }
+  .weight-legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0.2rem 0 0; color: var(--ink-muted); font-size: 0.78rem; }
+  .weight-legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
+  .weight-legend i { display: inline-block; width: 1.1rem; border-top: 2px solid var(--accent); }
+  .weight-legend .lg-daily { border-top-width: 1.25px; opacity: 0.4; }
+  .weight-legend .lg-ma { border-top-width: 2.75px; }
+  .weight-weekly { flex-basis: 100%; color: var(--ink-soft); }
+  .weight-note { display: block; margin-top: 0.1rem; color: var(--ink-muted); font-size: 0.78rem; }
   .weight-hint, .weight-summary { color: var(--ink-muted); font-size: 0.84rem; }
   .weight-summary { display: flex; flex-wrap: wrap; gap: 0.2rem 1.5rem; }
   .weight-summary p { margin: 0.25rem 0; }
