@@ -57,7 +57,7 @@ const SANCAN_NUTRITION = {
   火龙果: { portion: "150g", calories: 82, protein: 1.7, carbs: 19.5, fat: 0.3, defaultSlot: "snack" },
 };
 
-const COOKING_OIL_EXTRA = {
+export const COOKING_OIL_EXTRA = {
   煮: { calories: 0, fat: 0 },
   烤: { calories: 25, fat: 2.8 },
   煎: { calories: 45, fat: 5.0 },
