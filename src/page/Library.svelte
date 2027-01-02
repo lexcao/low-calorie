@@ -4,7 +4,8 @@
   import Icon from '../component/Icon.svelte';
   import { AVOID_GROUPS, loadAvoid } from '../helper/avoid.mjs';
   import { DISH_CATEGORIES, loadDishes, saveDishes, upsertDish, deleteDish, dishConflicts } from '../helper/dishes.mjs';
-  import { MEAL_SLOTS, addEntryToPlan, loadPlanFromStorage, savePlanToStorage } from '../helper/planner.mjs';
+  import { MEAL_SLOTS, addEntryToPlan, loadPlanFromStorage, savePlanToStorage, FOOD_LIBRARY, FOOD_CATEGORIES } from '../helper/planner.mjs';
+  import { computeRecipe, recipeToDish, canUseGrams, portionGrams, OIL_METHODS } from '../helper/recipe.mjs';
 
   const known = [...new Set(AVOID_GROUPS.flatMap(g => g.items))];
   const empty = () => ({ name: '', category: '家常菜', calories: '', protein: '', carbs: '', fat: '', ingredients: [] });
@@ -58,6 +59,42 @@
     const p = addEntryToPlan(loadPlanFromStorage(localStorage), d, slot);
     message = savePlanToStorage(localStorage, p) ? `已将${d.name}加入今日搭配。` : '保存失败，请检查浏览器存储设置。';
   }
+
+  let recipeOpen = false, rcSeq = 0;
+  const libRow = () => ({ key: ++rcSeq, kind: 'food', foodId: '', amount: '', unit: '份' });
+  const customRow = () => ({ key: ++rcSeq, kind: 'custom', name: '', calories: '', protein: '', carbs: '', fat: '' });
+  let rcRows = [libRow()], rcOil = 'none', rcOilGrams = '', rcServings = '2';
+  let rcName = '', rcCategory = '家常菜', rcError = '';
+  const foodById = new Map(FOOD_LIBRARY.map(f => [f.id, f]));
+  const foodGroups = FOOD_CATEGORIES.map(c => ({ ...c, foods: FOOD_LIBRARY.filter(f => f.category === c.id) }));
+
+  $: rcItems = rcRows.map(r => r.kind === 'custom' ? r : { food: foodById.get(r.foodId) || null, amount: r.amount, unit: r.unit });
+  $: rcOilInput = rcOil === 'grams' ? { mode: 'grams', grams: rcOilGrams } : rcOil === 'none' ? null : { mode: 'method', method: rcOil };
+  $: rcResult = computeRecipe({ items: rcItems, oil: rcOilInput, servings: rcServings });
+  $: rcStarted = rcRows.some(r => r.kind === 'custom' ? (r.name || r.calories) : r.foodId);
+
+  const isMlPortion = (portion) => /\d\s*(ml|毫升)/i.test(String(portion || ''));
+  const rowFood = (row) => row.kind === 'food' ? foodById.get(row.foodId) : null;
+  function pickFood(row) {
+    const food = foodById.get(row.foodId);
+    if (row.unit === '克' && food && !canUseGrams(food)) row.unit = '份';
+    rcRows = rcRows;
+  }
+  function removeRow(key) { rcRows = rcRows.filter(r => r.key !== key); if (!rcRows.length) rcRows = [libRow()]; }
+  function fmt(n) { return Number.isInteger(n) ? String(n) : n.toFixed(1); }
+
+  function saveRecipe() {
+    rcError = '';
+    const dish = recipeToDish(rcResult, { name: rcName, category: rcCategory });
+    if (!dish.ok) { rcError = dish.error; return; }
+    const result = upsertDish(dishes, dish.item);
+    if (!result.ok) { rcError = result.error; return; }
+    if (!saveDishes(localStorage, result.dishes)) { rcError = '保存失败，请检查浏览器存储设置。'; return; }
+    dishes = result.dishes;
+    message = '已把「' + dish.item.name + '」按每份 ' + dish.item.calories + ' kcal 存入菜品库。';
+    rcRows = [libRow()]; rcOil = 'none'; rcOilGrams = ''; rcServings = '2'; rcName = ''; rcCategory = '家常菜';
+    recipeOpen = false;
+  }
 </script>
 
 <main class="workbench">
@@ -70,9 +107,128 @@
     <span class="count-tag nums">已存 {dishes.length} 道</span>
   </div>
 
-    {#if !formOpen && !form.id}
-      <p class="lib-new"><button type="button" class="btn btn-ghost btn-sm" aria-expanded="false" on:click={async () => { formOpen = true; await tick(); nameInput && nameInput.focus(); }}><Icon name="plus" size={15} />新增菜品</button></p>
+    {#if (!formOpen && !form.id) || !recipeOpen}
+      <p class="lib-new">
+        {#if !formOpen && !form.id}<button type="button" class="btn btn-ghost btn-sm" aria-expanded="false" on:click={async () => { formOpen = true; await tick(); nameInput && nameInput.focus(); }}><Icon name="plus" size={15} />新增菜品</button>{/if}
+        {#if !recipeOpen}<button type="button" class="btn btn-ghost btn-sm" aria-expanded="false" aria-controls="recipe-calc" on:click={() => { recipeOpen = true; rcError = ''; }}>按食材算一份</button>{/if}
+      </p>
     {/if}
+  {#if recipeOpen}
+  <section class="panel rc" id="recipe-calc" aria-label="按食材算一份">
+    <div class="panel-head">
+      <h3>按食材算一份</h3>
+      <button class="btn btn-ghost btn-sm" type="button" on:click={() => { recipeOpen = false; rcError = ''; }}>收起</button>
+    </div>
+    <p class="rc-lead">把一锅菜用到的食材和用量列出来，按份数算出每份营养，再存进菜品库。</p>
+
+    <div class="rc-rows">
+      {#each rcRows as row, i (row.key)}
+        <div class="rc-row" class:is-custom={row.kind === 'custom'}>
+          {#if row.kind === 'food'}
+            <label class="field rc-food-field">
+              <span>食材 {i + 1}</span>
+              <select class="field-select rc-food" bind:value={row.foodId} on:change={() => pickFood(row)}>
+                <option value="">选择食材</option>
+                {#each foodGroups as g}
+                  <optgroup label={g.label}>
+                    {#each g.foods as f}<option value={f.id}>{f.name}（{f.portion}）</option>{/each}
+                  </optgroup>
+                {/each}
+              </select>
+            </label>
+            <label class="field rc-amount-field">
+              <span>用量</span>
+              <input class="field-input nums rc-amount" type="number" min="0" step="any" inputmode="decimal" bind:value={row.amount} />
+            </label>
+            <label class="field rc-unit-field">
+              <span>单位</span>
+              <select class="field-select rc-unit" bind:value={row.unit}>
+                <option value="份">份</option>
+                <option value="克" disabled={!!rowFood(row) && !canUseGrams(rowFood(row))}>克</option>
+              </select>
+            </label>
+          {:else}
+            <label class="field rc-food-field">
+              <span>其他食材 {i + 1}</span>
+              <input class="field-input rc-name" bind:value={row.name} maxlength="32" placeholder="例如 生抽" />
+            </label>
+            <div class="rc-macros">
+              <label class="field"><span>热量 kcal</span><input class="field-input nums rc-cal" type="number" min="0" step="any" inputmode="decimal" bind:value={row.calories} /></label>
+              <label class="field"><span>蛋白 g</span><input class="field-input nums rc-protein" type="number" min="0" step="any" inputmode="decimal" bind:value={row.protein} /></label>
+              <label class="field"><span>碳水 g</span><input class="field-input nums rc-carbs" type="number" min="0" step="any" inputmode="decimal" bind:value={row.carbs} /></label>
+              <label class="field"><span>脂肪 g</span><input class="field-input nums rc-fat" type="number" min="0" step="any" inputmode="decimal" bind:value={row.fat} /></label>
+            </div>
+          {/if}
+          <button type="button" class="rc-del" aria-label={'删除第 ' + (i + 1) + ' 行'} on:click={() => removeRow(row.key)}><Icon name="trash" size={15} /></button>
+          {#if row.kind === 'food' && rowFood(row) && !canUseGrams(rowFood(row))}
+            <p class="rc-hint">「{rowFood(row).name}」的份量（{rowFood(row).portion}）没有克数，请按份填写。</p>
+          {:else if row.kind === 'food' && rowFood(row) && row.unit === '克'}
+            <p class="rc-hint">1 份 = {portionGrams(rowFood(row).portion)}{isMlPortion(rowFood(row).portion) ? 'ml，按 1 ml ≈ 1 g 换算' : 'g'}</p>
+          {/if}
+        </div>
+      {/each}
+    </div>
+    <p class="rc-add">
+      <button type="button" class="btn btn-ghost btn-sm" on:click={() => rcRows = [...rcRows, libRow()]}><Icon name="plus" size={14} />加一种食材</button>
+      <button type="button" class="btn btn-ghost btn-sm" on:click={() => rcRows = [...rcRows, customRow()]}><Icon name="plus" size={14} />其他食材</button>
+    </p>
+
+    <div class="rc-opts">
+      <label class="field">
+        <span>烹饪用油（可选）</span>
+        <select class="field-select" id="rc-oil" bind:value={rcOil}>
+          <option value="none">不计</option>
+          {#each OIL_METHODS as m}<option value={m}>{m}</option>{/each}
+          <option value="grams">按克数填写</option>
+        </select>
+      </label>
+      {#if rcOil === 'grams'}
+        <label class="field">
+          <span>用油 g</span>
+          <input class="field-input nums" id="rc-oil-grams" type="number" min="0" max="500" step="any" inputmode="decimal" bind:value={rcOilGrams} />
+        </label>
+      {/if}
+      <label class="field">
+        <span>一共几份</span>
+        <input class="field-input nums" id="rc-servings" type="number" min="1" step="0.5" inputmode="decimal" bind:value={rcServings} />
+      </label>
+    </div>
+
+    <div class="rc-result" aria-live="polite">
+      {#if rcResult.ok}
+        <div class="rc-line">
+          <span class="rc-k">整锅合计</span>
+          <span class="nums">{fmt(rcResult.total.calories)} kcal · 蛋白 {fmt(rcResult.total.protein)}g · 碳水 {fmt(rcResult.total.carbs)}g · 脂肪 {fmt(rcResult.total.fat)}g</span>
+        </div>
+        <div class="rc-line rc-per">
+          <span class="rc-k">每份营养</span>
+          <span class="nums"><strong>{fmt(rcResult.perServing.calories)}</strong> kcal · 蛋白 {fmt(rcResult.perServing.protein)}g · 碳水 {fmt(rcResult.perServing.carbs)}g · 脂肪 {fmt(rcResult.perServing.fat)}g</span>
+        </div>
+        {#each rcResult.notes as n}<p class="rc-hint">{n}</p>{/each}
+      {:else if rcStarted}
+        <p class="rc-hint rc-warn">{rcResult.error}</p>
+      {:else}
+        <p class="rc-hint">选好食材并填用量后，这里会显示整锅合计与每份营养。</p>
+      {/if}
+    </div>
+
+    <form class="rc-save" on:submit|preventDefault={saveRecipe}>
+      <label class="field rc-save-name">
+        <span>菜名</span>
+        <input class="field-input" id="rc-dish-name" bind:value={rcName} maxlength="32" placeholder="例如 西兰花炒鸡胸" />
+      </label>
+      <label class="field">
+        <span>分类</span>
+        <select class="field-select" id="rc-dish-cat" bind:value={rcCategory}>
+          {#each DISH_CATEGORIES as cat}<option>{cat}</option>{/each}
+        </select>
+      </label>
+      <button class="btn btn-ink" type="submit" disabled={!rcResult.ok}><Icon name="check" size={16} />保存到我的菜品库</button>
+    </form>
+    {#if rcError}<p class="banner banner-warn" role="alert" style="margin-top: 0.75rem;">{rcError}</p>{/if}
+  </section>
+  {/if}
+
   <div class="lib-grid" class:is-single={!formOpen && !form.id}>
     {#if formOpen || form.id}
     <section class="panel lib-form" aria-label="新增或编辑菜品">
@@ -386,4 +542,47 @@
   @media (prefers-reduced-motion: reduce) { .lib-form { animation: none; } }
   .dish-meta, .dish-ing { animation: fold-in 180ms var(--ease); }
   .lib-grid.is-single { grid-template-columns: 1fr !important; max-width: 40rem; }
+
+  .lib-new { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .rc { margin-bottom: 1.5rem; animation: fold-in 180ms var(--ease); }
+  .rc-lead { margin: -0.2rem 0 0.9rem; font-size: 0.86rem; color: var(--ink-soft); }
+  .rc-rows { display: flex; flex-direction: column; }
+  .rc-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 6.5rem 5.5rem 2.25rem;
+    gap: 0.5rem 0.6rem;
+    align-items: end;
+    padding: 0.7rem 0;
+    border-top: 1px solid var(--line);
+  }
+  .rc-row.is-custom { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) 2.25rem; }
+  .rc-macros { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; }
+  .rc-del {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 2.25rem; height: 2.4rem; border: 0; background: transparent;
+    color: var(--ink-muted); cursor: pointer; border-radius: var(--radius);
+  }
+  .rc-del:hover { color: var(--stamp); background: var(--surface-alt); }
+  .rc-hint { grid-column: 1 / -1; margin: 0; font-size: 0.78rem; color: var(--ink-muted); }
+  .rc-warn { color: var(--stamp); }
+  .rc-add { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.4rem 0 1rem; padding-top: 0.7rem; border-top: 1px solid var(--line); }
+  .rc-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 11rem)); gap: 0.6rem; }
+  .rc-result { margin-top: 1rem; padding: 0.75rem 0.9rem; background: var(--paper); border-radius: var(--radius); }
+  .rc-line { display: flex; flex-wrap: wrap; gap: 0.2rem 0.8rem; font-size: 0.88rem; color: var(--ink-soft); }
+  .rc-line + .rc-line { margin-top: 0.3rem; }
+  .rc-k { min-width: 4.5rem; font-weight: 700; color: var(--ink); }
+  .rc-per { color: var(--ink); }
+  .rc-per strong { font-size: 1.15rem; color: var(--accent-ink); }
+  .rc-result .rc-hint { margin-top: 0.35rem; }
+  .rc-save { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 0.8fr) auto; gap: 0.6rem; align-items: end; margin-top: 1rem; }
+  @media (max-width: 560px) {
+    .rc-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 2.25rem; }
+    .rc-food-field { grid-column: 1 / 3; }
+    .rc-row .rc-del { grid-column: 3; grid-row: 1; }
+    .rc-row.is-custom { grid-template-columns: minmax(0, 1fr) 2.25rem; }
+    .rc-row.is-custom .rc-macros { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .rc-opts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .rc-save { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .rc-save .btn { grid-column: 1 / -1; justify-content: center; }
+  }
 </style>
