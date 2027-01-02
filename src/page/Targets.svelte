@@ -6,6 +6,7 @@
   import { calculateTargets, loadProfile, saveProfile, syncTargets, loadSyncedTarget } from '../helper/targets.mjs';
   import { loadPlanFromStorage, TARGET_STORAGE_KEY } from '../helper/planner.mjs';
   import { WEEKLY_KEY, deserializeWeekly } from '../helper/weekly.mjs';
+  import AdaptiveTdee from '../component/AdaptiveTdee.svelte';
 
   let touched = {}, synced = null, latestWeight = null;
   let profile = { height: '', weight: '', age: '', sex: 'female', activity: 'sedentary', speed: 'standard' };
@@ -223,6 +224,8 @@
       {/if}
     </section>
   </div>
+
+  <AdaptiveTdee {profile} />
 </main>
 
 <style>

@@ -15,6 +15,7 @@
     exportLog, exportFileName, validateImport, mergeLogs, countLog, lastNDays, weekdayLabel, shiftDateKey, isDateKey,
   } from '../helper/log.mjs';
   import { movingAverage, weeklyAverageComparison, trendVerdict } from '../helper/weightTrendLine.mjs';
+  import { estimateMaintenance, loadExcludedDates } from '../helper/adaptiveTdee.mjs';
 
   const todayKey = formatDateKey();
   let log = { version: 1, days: {}, weights: {} };
@@ -77,6 +78,7 @@
   $: weightMaSegments = makeMaSegments(weightChart);
   $: hasWeightMa = weightMaSegments.some(seg => seg.length > 1);
   $: weeklyCmp = (tick, log, weeklyAverageComparison(log.weights || {}, todayKey));
+  $: calibReady = (tick, log, typeof localStorage !== 'undefined' && estimateMaintenance(log, { todayKey, excluded: loadExcludedDates(localStorage), profile: loadProfile(localStorage) }).sufficient);
   $: days7 = lastNDays(todayKey);
   $: planLogged = new Set(entries.map(e => e.planEntryId).filter(Boolean));
   $: planPending = selected === todayKey ? (plan.entries || []).filter(e => !planLogged.has(e.id)).length : 0;
@@ -550,6 +552,7 @@
         {#if Object.keys(log.weights || {}).length}
           <p class="weight-weekly" data-testid="weight-weekly">{#if weeklyCmp.insufficient}每段至少记录 2 次后显示周均对比{:else}近 7 天平均 {weeklyCmp.recentAverage.toFixed(1)} kg · 前 7 天平均 {weeklyCmp.previousAverage.toFixed(1)} kg · {trendVerdict(weeklyCmp.diff)}{/if}<span class="weight-note">单日体重受水分影响，看均线更准。</span></p>
         {/if}
+        {#if calibReady}<p class="calib-link"><a href="/#/targets">数据已足够，去目标页校准维持热量 →</a></p>{/if}
       </div>
     </section>
 
@@ -650,6 +653,8 @@
   .weight-legend .lg-ma { border-top-width: 2.75px; }
   .weight-weekly { flex-basis: 100%; color: var(--ink-soft); }
   .weight-note { display: block; margin-top: 0.1rem; color: var(--ink-muted); font-size: 0.78rem; }
+  .calib-link { flex-basis: 100%; margin: 0.35rem 0 0; font-size: 0.84rem; }
+  .calib-link a { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 3px; }
   .weight-hint, .weight-summary { color: var(--ink-muted); font-size: 0.84rem; }
   .weight-summary { display: flex; flex-wrap: wrap; gap: 0.2rem 1.5rem; }
   .weight-summary p { margin: 0.25rem 0; }
