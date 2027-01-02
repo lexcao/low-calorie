@@ -9,6 +9,7 @@ import {fileURLToPath} from "url"
 import {Resvg} from "@resvg/resvg-js"
 import {branding, documentTitle, versioned} from "../src/branding.mjs"
 import {breakfast, carbohydrate, cooking, fruit, meat, vegetable} from "../src/helper/data.mjs"
+import {guides, guidePath, renderGuide} from "./guides.mjs"
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..")
 const publicDir = join(root, "public")
@@ -91,7 +92,7 @@ const aboutHtml = `
     <div class="mt-4 space-y-6">
       <div>
         <h3 class="text-lg font-semibold text-gray-900">这些结果有热量数字吗？</h3>
-        <p class="mt-1 leading-7">没有。页面不计算卡路里、份量或营养素，也不说明吃了会不会瘦。</p>
+        <p class="mt-1 leading-7">随机搭配本身只列出食材组合。热量和营养可以在「饮食打卡」里记录，也可以在「我的菜品库」里按食材估算自制菜谱的每份热量。</p>
       </div>
       <div>
         <h3 class="text-lg font-semibold text-gray-900">食材清单里现在有什么？</h3>
@@ -110,6 +111,10 @@ const aboutHtml = `
         <p class="mt-1 leading-7">「抽一餐」只生成一餐，留在首页。「抽一天」会给出早餐、午餐和晚餐。</p>
       </div>
     </div>
+    <h2 class="mt-8 text-2xl font-bold text-gray-900">使用指南</h2>
+    <ul class="mt-3 pl-5 leading-7 space-y-2 guide-links">
+${guides.map((g) => `      <li><a href="${guidePath(g.slug)}">${escapeHtml(g.heading)}</a></li>`).join("\n")}
+    </ul>
     <p class="mt-8 text-sm text-gray-600">站点地址：${escapeHtml(branding.url)}</p>
   </div>
 </details>
@@ -146,6 +151,7 @@ if (html.includes("{{")) {
 }
 
 const banned = ["千卡", "大卡", "kcal", "用户数", "临床", "科学证明"]
+const guideBanned = [...banned, "页面不计算热量", "历鑫"]
 for (const word of banned) {
   if (html.includes(word)) {
     throw new Error(`generated html contains a disallowed claim: ${word}`)
@@ -178,11 +184,38 @@ for (const needle of [
   }
 }
 
+for (const word of ["页面不计算热量", "历鑫"]) {
+  if (html.includes(word)) {
+    throw new Error(`generated html contains outdated or private text: ${word}`)
+  }
+}
+
 writeFileSync(join(publicDir, "index.html"), html)
+
+const guideHtmls = guides.map((guide) => {
+  const page = renderGuide(guide, { branding, guides })
+  for (const word of guideBanned) {
+    if (page.includes(word)) {
+      throw new Error(`guide ${guide.slug} contains a disallowed claim: ${word}`)
+    }
+  }
+  for (const needle of [`<link rel="canonical" href="${absoluteUrl(guidePath(guide.slug))}">`, 'name="description"', guide.cta.href]) {
+    if (!page.includes(needle)) {
+      throw new Error(`guide ${guide.slug} is missing ${needle}`)
+    }
+  }
+  return { guide, page }
+})
+rmSync(join(publicDir, "guides"), { recursive: true, force: true })
+for (const { guide, page } of guideHtmls) {
+  const dir = join(publicDir, "guides", guide.slug)
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, "index.html"), page)
+}
 writeFileSync(join(publicDir, "robots.txt"), `User-agent: *\nAllow: /\n\nSitemap: ${absoluteUrl("/sitemap.xml")}\n`)
 writeFileSync(
   join(publicDir, "sitemap.xml"),
-  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>${escapeHtml(branding.url)}</loc>\n  </url>\n</urlset>\n`,
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url>\n    <loc>${escapeHtml(branding.url)}</loc>\n  </url>\n${guides.map((g) => `  <url>\n    <loc>${escapeHtml(absoluteUrl(guidePath(g.slug)))}</loc>\n  </url>`).join("\n")}\n</urlset>\n`,
 )
 
 const brandDir = join(root, "brand")
@@ -289,9 +322,9 @@ const ogPng = rendered.asPng()
 writeFileSync(join(publicDir, "og.png"), ogPng)
 
 copyFileSync(join(root, "src", "stage.css"), join(publicDir, "stage.css"))
-subsetPageFont(`${html}\n${readFileSync(join(root, "src", "stage.css"), "utf8")}`)
+subsetPageFont([html, ...guideHtmls.map(({ page }) => page), readFileSync(join(root, "src", "stage.css"), "utf8")].join("\n"))
 
-console.log(`generated html, robots, sitemap, icons, stage.css, and og.png (${ogPng.length} bytes) for ${hostLabel}`)
+console.log(`generated html, ${guideHtmls.length} guides, robots, sitemap, icons, stage.css, and og.png (${ogPng.length} bytes) for ${hostLabel}`)
 
 function subsetPageFont(text) {
   const probe = spawnSync("python3", ["-m", "fontTools.subset", "--help"], {encoding: "utf8"})
