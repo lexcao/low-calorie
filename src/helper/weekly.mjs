@@ -24,7 +24,7 @@ for (const method of cooking) for (const protein of meat) for (const veg of vege
     mealCandidates.push(drawnMeal(method, protein, veg, carb, dessert));
 const breakfastCandidates = breakfastFoods.map(breakfastMeal);
 
-function candidates(slot, preference, avoid = []) {
+export function weeklySlotCandidates(slot, preference, avoid = []) {
   const pool = slot === 'breakfast' ? breakfastCandidates : mealCandidates;
   return pool.filter(m => !mealConflicts(m, avoid).length && (preference !== 'light' || slot === 'breakfast' || ['煮', '烤'].includes(m.cooking)) &&
     (preference !== 'vegetarian' || slot === 'breakfast' || m.meat === '鸡蛋'));
@@ -60,17 +60,17 @@ export function generateWeek(state, random = Math.random, avoid = []) {
     const conflicts = SLOTS.filter(s => meals[s] && mealConflicts(meals[s], avoid).length);
     if (conflicts.length) return { meals, error: `第 ${index + 1} 天锁定餐次含忌口：${conflicts.map(s => `${{breakfast: "早餐", lunch: "午餐", dinner: "晚餐"}[s]}（${mealConflicts(meals[s], avoid).join("、")}）`).join("、")}。请解锁后重新生成或换一餐。` };
     const pending = SLOTS.filter(s => !meals[s]);
-    const empty = pending.find(s => !candidates(s, state.preference, avoid).length);
+    const empty = pending.find(s => !weeklySlotCandidates(s, state.preference, avoid).length);
     if (empty && avoid.length) return { meals, error: `第 ${index + 1} 天无法满足：按当前忌口（${avoid.join("、")}）和口味偏好，${{breakfast: "早餐", lunch: "午餐", dinner: "晚餐"}[empty]}没有可选食材或搭配。` };
     const lockedCalories = computeTotals(Object.values(meals)).calories;
-    const minima = Object.fromEntries(pending.map(s => [s, Math.min(...candidates(s, state.preference, avoid).map(m => m.calories))]));
+    const minima = Object.fromEntries(pending.map(s => [s, Math.min(...weeklySlotCandidates(s, state.preference, avoid).map(m => m.calories))]));
     if (lockedCalories + pending.reduce((sum, s) => sum + minima[s], 0) > state.target) {
       return { meals, error: avoid.length ? `第 ${index + 1} 天无法满足上限：排除忌口（${avoid.join("、")}）后，锁定餐次及其余可选餐次的最低热量超过 ${state.target} kcal。` : `第 ${index + 1} 天无法满足上限：锁定餐次及其余餐次的最低热量超过 ${state.target} kcal。` };
     }
     let remaining = state.target - lockedCalories;
     for (const [i, slot] of pending.entries()) {
       const reserve = pending.slice(i + 1).reduce((sum, s) => sum + minima[s], 0);
-      const choice = choose(candidates(slot, state.preference, avoid).filter(m => m.calories <= remaining - reserve), state.preference, used, random);
+      const choice = choose(weeklySlotCandidates(slot, state.preference, avoid).filter(m => m.calories <= remaining - reserve), state.preference, used, random);
       if (!choice) return { meals, error: `第 ${index + 1} 天无法满足上限：没有符合偏好和剩余热量的餐次。` };
       meals[slot] = choice; remaining -= choice.calories; used.add(choice.id);
     }
@@ -85,12 +85,12 @@ export function replaceMeal(state, dayIndex, slot, random = Math.random, avoid =
   if (day.meals[slot]?.locked) return { state, error: '请先解锁这一餐。' };
   const other = SLOTS.filter(s => s !== slot).map(s => day.meals[s]).filter(Boolean);
   const missing = SLOTS.filter(s => s !== slot && !day.meals[s]);
-  const empty = [...missing, slot].find(s => !candidates(s, state.preference, avoid).length);
+  const empty = [...missing, slot].find(s => !weeklySlotCandidates(s, state.preference, avoid).length);
   if (empty && avoid.length) return { state, error: `第 ${dayIndex + 1} 天无法换餐：按当前忌口（${avoid.join("、")}）和口味偏好，${{breakfast: "早餐", lunch: "午餐", dinner: "晚餐"}[empty]}没有可选食材或搭配。` };
-  const reserve = missing.reduce((sum, s) => sum + Math.min(...candidates(s, state.preference, avoid).map(m => m.calories)), 0);
+  const reserve = missing.reduce((sum, s) => sum + Math.min(...weeklySlotCandidates(s, state.preference, avoid).map(m => m.calories)), 0);
   const budget = state.target - computeTotals(other).calories - reserve;
   const used = new Set(state.days.flatMap(d => SLOTS.map(s => d.meals[s]).filter(Boolean).map(m => m.id)));
-  const choice = choose(candidates(slot, state.preference, avoid).filter(m => m.calories <= budget), state.preference, used, random, day.meals[slot]?.id);
+  const choice = choose(weeklySlotCandidates(slot, state.preference, avoid).filter(m => m.calories <= budget), state.preference, used, random, day.meals[slot]?.id);
   if (!choice) return { state, error: avoid.length ? `第 ${dayIndex + 1} 天无法换餐：排除忌口（${avoid.join("、")}）后，没有符合口味偏好、剩余热量且不同于当前餐次的替换餐次。` : `第 ${dayIndex + 1} 天无法满足上限：没有符合偏好和剩余热量的替换餐次。` };
   const meals = { ...day.meals, [slot]: choice };
   const days = state.days.map((d, i) => i === dayIndex ? { meals, error: SLOTS.every(s => meals[s]) ? '' : d.error } : d);
